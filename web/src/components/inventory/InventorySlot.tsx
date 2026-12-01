@@ -1,7 +1,9 @@
 import React, { useCallback, useRef } from 'react';
 import { DragSource, Inventory, InventoryType, Slot, SlotWithItem } from '../../typings';
 import { useDrag, useDragDropManager, useDrop } from 'react-dnd';
-import { useAppDispatch } from '../../store';
+import { useAppDispatch, useAppSelector } from '../../store';
+import { selectSelectedSlot, selectSlot } from '../../store/view';
+import { isWornSlot } from '../../helpers/layout';
 import WeightBar from '../utils/WeightBar';
 import { onDrop } from '../../dnd/onDrop';
 import { onBuy } from '../../dnd/onBuy';
@@ -30,6 +32,12 @@ const InventorySlot: React.ForwardRefRenderFunction<HTMLDivElement, SlotProps> =
   const manager = useDragDropManager();
   const dispatch = useAppDispatch();
   const timerRef = useRef<number | null>(null);
+  // fork patch (PRODUCTION-SERVER#927): the player's item hovered or clicked last is the chosen one — its card shows
+  // under the worn panel and its slot glows
+  const selected = useAppSelector(selectSelectedSlot) === item.slot && inventoryType === 'player' && isSlotWithItem(item);
+  const choose = () => {
+    if (inventoryType === 'player' && isSlotWithItem(item)) dispatch(selectSlot(item.slot));
+  };
 
   const canDrag = useCallback(() => {
     return canPurchaseItem(item, { type: inventoryType, groups: inventoryGroups }) && canCraftItem(item, inventoryType);
@@ -110,6 +118,7 @@ const InventorySlot: React.ForwardRefRenderFunction<HTMLDivElement, SlotProps> =
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     dispatch(closeTooltip());
     if (timerRef.current) clearTimeout(timerRef.current);
+    choose();
     if (event.ctrlKey && isSlotWithItem(item) && inventoryType !== 'shop' && inventoryType !== 'crafting') {
       onDrop({ item: item, inventory: inventoryType });
     } else if (event.altKey && isSlotWithItem(item) && inventoryType === 'player') {
@@ -119,32 +128,15 @@ const InventorySlot: React.ForwardRefRenderFunction<HTMLDivElement, SlotProps> =
 
   const refs = useMergeRefs([connectRef, ref]);
 
-  // Clothing slot labels mapping (locales: ui_slot_*)
-  const clothingSlotLabels: { [key: number]: string } = {
-    31: Locale.ui_slot_hat,
-    32: Locale.ui_slot_undershirt,
-    33: Locale.ui_slot_jacket,
-    34: Locale.ui_slot_armor,
-    35: Locale.ui_slot_gloves,
-    36: Locale.ui_slot_pants,
-    37: Locale.ui_slot_shoes,
-    38: Locale.ui_slot_mask,
-    39: Locale.ui_slot_glasses,
-    40: Locale.ui_slot_earrings,
-    41: Locale.ui_slot_chain,
-    42: Locale.ui_slot_bracelet,
-    43: Locale.ui_slot_watch,
-    44: Locale.ui_slot_bag,
-  };
-
-  const isClothingSlot = inventoryType === 'player' && item.slot >= 31 && item.slot <= 44;
+  // worn slots (31–44) stand in the worn panel, which writes their kind beside them (WornPanel.tsx)
+  const isClothingSlot = isWornSlot(inventoryType, item.slot);
 
   return (
     <div
       ref={refs}
       onContextMenu={handleContext}
       onClick={handleClick}
-      className={isClothingSlot ? "inventory-slot-clothing " + item.slot : "inventory-slot"}
+      className={`${isClothingSlot ? 'inventory-slot-clothing' : 'inventory-slot'}${selected ? ' inventory-slot-selected' : ''}`}
       style={{
         filter:
           !canPurchaseItem(item, { type: inventoryType, groups: inventoryGroups }) || !canCraftItem(item, inventoryType)
@@ -155,19 +147,14 @@ const InventorySlot: React.ForwardRefRenderFunction<HTMLDivElement, SlotProps> =
           ? `url(../images/c-icons/${item.slot}.png)` // relative to web/build/index.html
           : `url(${item?.name ? getItemUrl(item as SlotWithItem) : 'none'})`,
         border: isOver ? 'var(--inv-slot-drop-border)' : '',
-        backgroundSize: isClothingSlot ? '4.5vh' : '5.5vh'
+        backgroundSize: isClothingSlot ? '3.6vh' : '5vh'
       }}
     >
-      {/* Show label for empty clothing slots */}
-      {isClothingSlot && !isSlotWithItem(item) && (
-        <div className="clothing-slot-label">
-          {clothingSlotLabels[item.slot] || ''}
-        </div>
-      )}
       {isSlotWithItem(item) && (
         <div
           className="item-slot-wrapper"
           onMouseEnter={() => {
+            choose();
             timerRef.current = window.setTimeout(() => {
               dispatch(openTooltip({ item, inventoryType }));
             }, 500) as unknown as number;
@@ -186,17 +173,7 @@ const InventorySlot: React.ForwardRefRenderFunction<HTMLDivElement, SlotProps> =
             }
           >
             <div className="item-slot-info-wrapper">
-              <p>
-                {item.weight > 0
-                  ? item.weight >= 1000
-                    ? `${(item.weight / 1000).toLocaleString('en-us', {
-                      minimumFractionDigits: 2,
-                    })}kg `
-                    : `${item.weight.toLocaleString('en-us', {
-                      minimumFractionDigits: 0,
-                    })}g `
-                  : ''}
-              </p>
+              {/* the count only: the weight is on the item card (PRODUCTION-SERVER#927) and in the tooltip */}
               <p>{item.count ? item.count.toLocaleString('en-us') + `x` : ''}</p>
             </div>
           </div>

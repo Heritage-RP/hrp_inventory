@@ -29,7 +29,10 @@ server_scripts {
     'init.lua'
 }
 
-client_script 'init.lua'
+client_scripts {
+    '@hrp-metrics/lib/log.lua', -- HrpLog on the client too (the character preview, PRODUCTION-SERVER#928)
+    'init.lua'
+}
 
 ui_page 'web/build/index.html'
 
