@@ -7,6 +7,7 @@ local Utils = require 'modules.utils.client'
 local Weapon = require 'modules.weapon.client'
 local WeaponState = require 'modules.weapon.shared'
 local Theme = require 'modules.theme.shared'
+local PedPreview = require 'modules.pedpreview.client'
 local currentWeapon
 
 exports('getCurrentWeapon', function()
@@ -16,6 +17,10 @@ end)
 RegisterNetEvent('ox_inventory:disarm', function(noAnim)
 	currentWeapon = Weapon.Disarm(currentWeapon, noAnim)
 end)
+
+-- fork patch (PRODUCTION-SERVER#928): a resource that changed the ped's look while the inventory is open (clothing)
+-- asks for a new clone in the character preview, modules/pedpreview/client.lua
+exports('refreshPedPreview', PedPreview.refresh)
 
 -- fork patch (PRODUCTION-SERVER#476, #520): a server switching `hrp_ui_theme` restyles the open page
 AddConvarChangeListener(Theme.CONVAR, function()
@@ -57,7 +62,8 @@ local function canOpenInventory()
         return shared.info('cannot open inventory', '(player inventory has not loaded)')
     end
 
-    if IsPauseMenuActive() then return end
+    -- fork patch (PRODUCTION-SERVER#928): the character preview's frontend menu is not the pause menu
+    if IsPauseMenuActive() and not PedPreview.owns() then return end
 
     if invBusy or invOpen == nil or (currentWeapon?.timer or 0) > 0 then
         return shared.info('cannot open inventory', '(is busy)')
@@ -292,6 +298,7 @@ function client.openInventory(inv, data)
             rightInventory = currentInventory
         }
     })
+    PedPreview.open() -- fork patch (PRODUCTION-SERVER#928): the player's ped in the worn panel
 
     if not currentInventory.coords and not inv == 'container' then
         currentInventory.coords = GetEntityCoords(playerPed)
@@ -350,6 +357,7 @@ RegisterNetEvent('ox_inventory:forceOpenInventory', function(left, right)
 			rightInventory = currentInventory
 		}
 	})
+	PedPreview.open() -- fork patch (PRODUCTION-SERVER#928)
 end)
 
 local Animations = lib.load('data.animations')
@@ -914,6 +922,7 @@ function client.closeInventory(server)
 		SetNuiFocus(false, false)
 		SetNuiFocusKeepInput(false)
 		Utils.blurOut()
+		PedPreview.close() -- fork patch (PRODUCTION-SERVER#928)
 		closeTrunk()
 		SendNUIMessage({ action = 'closeInventory' })
 		SetInterval(client.interval, 200)
@@ -1399,6 +1408,7 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 			if not canOpenInventory() then
 				client.closeInventory()
 			else
+				PedPreview.check() -- fork patch (PRODUCTION-SERVER#928): its frontend closed by the game
 				playerCoords = GetEntityCoords(playerPed)
 
 				if currentInventory and not currentInventory.ignoreSecurityChecks then
@@ -1632,6 +1642,7 @@ RegisterNetEvent('ox_inventory:viewInventory', function(left, right)
 			rightInventory = currentInventory
 		}
 	})
+	PedPreview.open() -- fork patch (PRODUCTION-SERVER#928)
 end)
 
 RegisterNUICallback('uiLoaded', function(_, cb)

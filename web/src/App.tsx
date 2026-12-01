@@ -7,11 +7,14 @@ import { setupInventory } from './store/inventory';
 import { Inventory } from './typings';
 import { useAppDispatch } from './store';
 import { debugData } from './utils/debugData';
+import { isEnvBrowser } from './utils/misc';
 import DragPreview from './components/utils/DragPreview';
 import { fetchNui } from './utils/fetchNui';
 import { useDragDropManager } from 'react-dnd';
 import KeyPress from './components/utils/KeyPress';
 import { applyTheme, type UiTheme } from './theme';
+import { setPedPreview } from './store/view';
+import { previewX } from './helpers/layout';
 
 debugData([
   {
@@ -48,6 +51,11 @@ debugData([
             metadata: { description: 'Generic item description' },
           },
           { slot: 5, name: 'water', weight: 100, count: 1 },
+          { slot: 31, name: 'hat', weight: 200, count: 1, metadata: { label: 'Casquette usée' } },
+          { slot: 33, name: 'jacket', weight: 900, count: 1, metadata: { label: 'Veste en cuir' } },
+          { slot: 36, name: 'pants', weight: 600, count: 1, metadata: { label: 'Pantalon cargo' } },
+          { slot: 37, name: 'shoes', weight: 700, count: 1, metadata: { label: 'Bottes de marche' } },
+          { slot: 43, name: 'watch', weight: 100, count: 1 },
           {
             slot: 6,
             name: 'backwoods',
@@ -86,7 +94,20 @@ debugData([
       },
     },
   },
+  // the character preview: in a browser, `?pedPreview=1` shows the see-through middle the game fills in
+  {
+    action: 'setPedPreview',
+    data: { active: new URLSearchParams(window.location.search).get('pedPreview') === '1', x: 0.5 },
+  },
 ]);
+
+// In a browser (development, screenshots): the texts of `?locale=<code>` (fr by default), as the client's `init` sends them
+if (import.meta.env.DEV && isEnvBrowser()) {
+  const code = new URLSearchParams(window.location.search).get('locale') === 'en' ? 'en' : 'fr';
+  (code === 'en' ? import('../../locales/en.json') : import('../../locales/fr.json')).then(({ default: texts }) => {
+    for (const [name, text] of Object.entries(texts as Record<string, string>)) if (name.startsWith('ui_')) Locale[name] = text;
+  });
+}
 
 const App: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -108,6 +129,11 @@ const App: React.FC = () => {
   });
 
   useNuiEvent<UiTheme | string>('setTheme', applyTheme);
+
+  // fork patch (PRODUCTION-SERVER#928): the client gave the player's ped to its frontend menu, or took it back
+  useNuiEvent<{ active: boolean; x?: unknown }>('setPedPreview', ({ active, x }) => {
+    dispatch(setPedPreview({ active: active === true, x: previewX(x) }));
+  });
 
   fetchNui('uiLoaded', {});
 

@@ -2,8 +2,8 @@
 // - `neutral` (default): the upstream ox_inventory look — its colours, fonts, borders and radii;
 // - any other theme, declared by a resource of the server (`hrp_ui_theme '<path>/<name>.css'`, PRODUCTION-SERVER#520):
 //   the themed look of the fork, coloured by the `--hrp-*` tokens of that theme's stylesheet (loaded by src/theme.ts).
-// The layout added by the fork (clothing slots, header with icons and weight bar, amount field and buttons under the
-// grids) is shared by both looks. Skin values are the custom properties below; what only the themed look has (glows,
+// The layout added by the fork (three glass panels, the worn panel around the character, the item card and its actions,
+// at the end of this file) is shared by both looks. Skin values are the custom properties below; what only the themed look has (glows,
 // upper case, letter spacing, hover effects, scrollbar) is scoped under `$themed`. A theme's stylesheet may set any
 // `--inv-*` itself under `:root[data-theme='<name>']`: loaded after this file, its values win.
 
@@ -84,6 +84,28 @@ $themed: ":root:not([data-theme='neutral'])";
 
   --inv-icon-bg: #{$secondaryColor};
   --inv-icon-radius: 4px;
+
+  // glass panels, gauge, chosen slot, item card (PRODUCTION-SERVER#927): opaque and flat in the upstream look
+  --inv-glass-bg: #{$mainColor};
+  --inv-glass-border: #{$upstreamBorder};
+  --inv-glass-blur: 0px;
+  --inv-glass-shadow: none;
+  --inv-glass-radius: 4px;
+  --inv-scanlines: none;
+  --inv-worn-bg: transparent; // the worn panel while the game draws the ped in it: see-through
+  --inv-heading-rule: 1px solid rgba(255, 255, 255, 0.12);
+  --inv-title-glow: none;
+  --inv-text-dim: rgba(193, 194, 197, 0.6);
+  --inv-seg-on: #27ae60;
+  --inv-seg-off: rgba(255, 255, 255, 0.1);
+  --inv-seg-heavy: #d35400;
+  --inv-seg-full: #e74c3c;
+  --inv-slot-selected-bg: #{$secondaryColorHighlight};
+  --inv-slot-selected-border: rgba(255, 255, 255, 0.5);
+  --inv-slot-selected-glow: none;
+  --inv-primary-bg: #{$secondaryColorHighlight};
+  --inv-primary-text: #fff;
+  --inv-primary-hover-bg: #{$secondaryColorDark};
 }
 
 #{$themed} {
@@ -163,6 +185,29 @@ $themed: ":root:not([data-theme='neutral'])";
   --inv-tint-faint: transparent;
   --inv-panel-bg: var(--hrp-bg);
   --inv-placeholder: var(--hrp-fg-muted);
+
+  // glass panels over the game (PRODUCTION-SERVER#927): a theme sets them see-through; the radius comes from the shared
+  // `--hrp-radius-panel` token of the library (#922) when it has one
+  --inv-glass-bg: var(--hrp-bg);
+  --inv-glass-border: 1px solid var(--hrp-border);
+  --inv-glass-blur: 6px;
+  --inv-glass-shadow: var(--hrp-shadow, none);
+  --inv-glass-radius: var(--hrp-radius-panel, var(--hrp-radius));
+  --inv-scanlines: repeating-linear-gradient(0deg, rgba(0, 0, 0, var(--hrp-scanline-opacity, 0)) 0 1px, transparent 1px 3px);
+  --inv-worn-bg: transparent;
+  --inv-heading-rule: 2px solid var(--hrp-accent);
+  --inv-title-glow: 0 0 6px var(--hrp-accent-glow);
+  --inv-text-dim: var(--hrp-fg-muted);
+  --inv-seg-on: var(--hrp-accent);
+  --inv-seg-off: var(--hrp-bg-sunken);
+  --inv-seg-heavy: var(--hrp-warning, var(--hrp-accent));
+  --inv-seg-full: var(--hrp-danger, var(--hrp-accent));
+  --inv-slot-selected-bg: var(--hrp-bg-raised);
+  --inv-slot-selected-border: var(--hrp-accent);
+  --inv-slot-selected-glow: 0 0 10px var(--hrp-accent-glow);
+  --inv-primary-bg: var(--hrp-selected-bg, var(--hrp-accent));
+  --inv-primary-text: var(--hrp-selected-fg, var(--hrp-bg));
+  --inv-primary-hover-bg: var(--hrp-accent);
 }
 
 body {
@@ -305,113 +350,6 @@ button:active {
   image-rendering: -webkit-optimize-contrast;
 }
 
-.inventory-wrapper {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  height: 100%;
-  gap: 40px;
-  position: relative;
-
-  #{$themed} & {
-    background: var(--inv-panel-bg);
-    border: 1px solid var(--inv-line);
-    box-shadow:
-      inset 0 0 100px var(--inv-tint-faint),
-      0 0 30px rgba(0, 0, 0, 0.6);
-  }
-}
-
-.inventory-wrapper2 {
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-  height: 70%;
-}
-
-.ButtonRow {
-  display: flex;
-  flex-direction: row;
-  gap: 15px;
-}
-
-.inventory-control {
-  display: flex;
-  align-self: center;
-
-  .inventory-control-wrapper {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    justify-content: center;
-    align-items: center;
-  }
-
-  .inventory-control-input {
-    transition: 200ms;
-    padding: 5px 0px;
-    border-radius: var(--inv-control-radius);
-    font-family: var(--inv-mono);
-    font-size: 18px;
-    text-align: center;
-    outline: none;
-    color: var(--inv-control-text);
-    background-color: var(--inv-input-bg);
-    border: var(--inv-input-border);
-    width: 6vw;
-
-    &:focus-within {
-      background-color: var(--inv-input-focus-bg);
-    }
-  }
-
-  .inventory-control-button {
-    font-size: 14px;
-    color: var(--inv-control-text);
-    background-color: var(--inv-button-bg);
-    border-radius: var(--inv-control-radius);
-    border: var(--inv-button-border);
-    transition: 200ms;
-    padding: 12px 8px;
-    text-transform: uppercase;
-    font-family: var(--inv-mono);
-    font-weight: var(--inv-button-weight);
-    width: 7vw;
-
-    &:hover {
-      background-color: var(--inv-button-hover-bg);
-      cursor: pointer;
-    }
-  }
-
-  #{$themed} & {
-    .inventory-control-input {
-      text-shadow: 0 0 5px var(--inv-glow);
-
-      &:focus-within {
-        border-color: var(--inv-accent);
-        box-shadow: 0 0 10px var(--inv-glow);
-      }
-
-      &::placeholder {
-        color: var(--inv-placeholder);
-      }
-    }
-
-    .inventory-control-button {
-      letter-spacing: 1px;
-      text-shadow: 0 0 5px var(--inv-glow);
-
-      &:hover {
-        border-color: var(--inv-accent);
-        box-shadow: 0 0 15px var(--inv-glow);
-      }
-    }
-  }
-}
-
 .useful-controls-dialog {
   background: var(--inv-dialog-bg);
   position: absolute;
@@ -515,49 +453,6 @@ button:active {
   color: grey !important;
 }
 
-// inventory grids
-.inventory-grid-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-bottom: -5px;
-  margin-left: 2vw;
-}
-
-.inventory-grid-wrapper-user {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.inventory-grid-header-wrapper,
-.inventory-grid-header-wrapper-user {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: flex-end;
-  padding-bottom: 10px;
-}
-
-.inventory-grid-container-user {
-  display: grid;
-  height: calc(52.1vh + 96px);
-  grid-template-columns: repeat(5, 95px);
-  grid-auto-rows: 95px;
-  gap: 0;
-  overflow-y: scroll;
-  width: 65rem;
-}
-
-.inventory-grid-container {
-  display: grid;
-  height: calc(52.1vh + 96px);
-  grid-template-columns: repeat($gridCols, 95px);
-  grid-auto-rows: 95px;
-  gap: 10px;
-  overflow-y: scroll;
-}
-
 // inventory slots
 .inventory-slot {
   background-color: var(--inv-slot-bg);
@@ -577,47 +472,6 @@ button:active {
       border-color: var(--inv-line-strong);
       box-shadow: 0 0 10px var(--inv-halo-faint);
     }
-  }
-}
-
-.inventory-slot-clothing {
-  background-color: var(--inv-clothing-bg);
-  background-repeat: no-repeat;
-  background-position: center;
-  image-rendering: -webkit-optimize-contrast;
-  position: relative;
-  background-size: 6.5vh;
-  color: var(--inv-text);
-  border-radius: var(--inv-slot-radius);
-  border: var(--inv-clothing-border);
-
-  #{$themed} & {
-    transition: all 0.2s ease;
-
-    &:hover {
-      border-color: var(--inv-accent);
-      box-shadow: 0 0 12px var(--inv-halo);
-    }
-  }
-}
-
-.clothing-slot-label {
-  position: absolute;
-  bottom: 2px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 9px;
-  font-family: var(--inv-mono);
-  color: var(--inv-text);
-  text-transform: uppercase;
-  background-color: var(--inv-clothing-label-bg);
-  padding: 2px 0;
-  border-radius: 0 0 var(--inv-slot-radius) var(--inv-slot-radius);
-
-  #{$themed} & {
-    letter-spacing: 1px;
-    text-shadow: 0 0 5px var(--inv-glow);
   }
 }
 
@@ -941,170 +795,407 @@ button:active {
 }
 
 // player inventory: regular slots, then the clothing slots around the character (InventoryGrid.tsx)
-.RegularSlots {
-  display: grid;
-  height: calc(52.1vh + 10px);
-  grid-template-columns: repeat(5, 95px);
-  grid-auto-rows: 95px;
-  gap: 10px;
-  margin-left: 26.5vw;
+
+// ─── Layout of the fork (PRODUCTION-SERVER#927, #928), shared by both looks ─────────────────────────────────────────
+// Three panels over the game: the player's grid, the middle column (worn panel, item card), the other inventory. The
+// middle column stands at `--inv-ped-x` (a fraction of the screen width, where the game draws the player's ped: convar
+// `inventory:pedx`), the two grids on either side of it. Every panel is "glass": `--inv-glass-*`, opaque in the upstream
+// look, see-through in a theme that says so — the game stays visible behind (the client's screen blur softens it).
+
+$slot: 8.4vh;
+$slotGap: 0.9vh;
+$wornSlot: 6.2vh;
+$columnGap: 2vh;
+
+@mixin glass {
+  box-sizing: border-box;
+  background-color: var(--inv-glass-bg);
+  background-image: var(--inv-scanlines);
+  border: var(--inv-glass-border);
+  border-radius: var(--inv-glass-radius);
+  box-shadow: var(--inv-glass-shadow);
+  backdrop-filter: blur(var(--inv-glass-blur));
 }
 
-.ClothingSlots {
-  display: flex;
-  gap: 25px;
-  overflow: auto;
-  position: fixed;
-}
-
-.Clothing1,
-.Clothing2 {
-  display: grid;
-  grid-template-columns: 88px;
-  grid-auto-rows: 88px;
-  gap: 8px;
-}
-
-.WeightText {
-  font-size: 14px;
+@mixin caps($size, $tracking: 0.12em) {
   font-family: var(--inv-mono);
-  padding-left: 10px;
-  margin-bottom: 6px;
+  font-size: $size;
+  letter-spacing: $tracking;
+  text-transform: uppercase;
+}
+
+.inventory-wrapper {
+  --inv-middle-w: 58vh;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.inventory-column {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4vh;
+  transform: translateY(-50%);
+}
+
+.inventory-column-middle {
+  left: calc(var(--inv-ped-x, 0.5) * 100%);
+  width: var(--inv-middle-w);
+  transform: translate(-50%, -50%);
+}
+
+.inventory-column-left {
+  right: calc((1 - var(--inv-ped-x, 0.5)) * 100% + var(--inv-middle-w) / 2 + #{$columnGap});
+}
+
+.inventory-column-right {
+  left: calc(var(--inv-ped-x, 0.5) * 100% + var(--inv-middle-w) / 2 + #{$columnGap});
+}
+
+// inventory panels
+.inventory-panel {
+  @include glass;
+  display: flex;
+  flex-direction: column;
+  gap: 1.3vh;
+  padding: 2.2vh 2.4vh;
+}
+
+.inventory-panel-header,
+.inventory-worn-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1.2vh;
+  padding-bottom: 0.9vh;
+  border-bottom: var(--inv-heading-rule);
+}
+
+.inventory-panel-title {
+  @include caps(2.5vh, 0.14em);
+  max-width: 26vh;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: var(--inv-title-glow);
+}
+
+.inventory-panel-weight,
+.inventory-worn-count {
+  @include caps(1.55vh, 0.08em);
+  color: var(--inv-text-dim);
+  white-space: nowrap;
+}
+
+.inventory-panel-hint {
+  @include caps(1.3vh, 0.1em);
+  // no width of its own: the grid gives the panel its width
+  width: 0;
+  min-width: 100%;
+  color: var(--inv-text-dim);
+}
+
+.inventory-grid-container {
+  display: grid;
+  grid-template-columns: repeat(5, $slot);
+  grid-auto-rows: $slot;
+  gap: $slotGap;
+  max-height: calc(6 * #{$slot} + 5 * #{$slotGap});
+  padding-right: 0.6vh;
+  overflow-y: auto;
+
+  .inventory-panel-other & {
+    grid-template-columns: repeat(4, $slot);
+  }
+}
+
+// segmented weight gauge
+.weight-gauge {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 0.35vh;
+}
+
+.weight-gauge-segment {
+  height: 0.8vh;
+  background: var(--inv-seg-off);
+}
+
+.weight-gauge-ok .lit {
+  background: var(--inv-seg-on);
+}
+
+.weight-gauge-heavy .lit {
+  background: var(--inv-seg-heavy);
+}
+
+.weight-gauge-full .lit {
+  background: var(--inv-seg-full);
+}
+
+// slots: outlined, the chosen one lit
+.inventory-slot,
+.inventory-slot-clothing {
+  box-sizing: border-box;
+}
+
+.inventory-slot-selected {
+  background-color: var(--inv-slot-selected-bg) !important;
+  border-color: var(--inv-slot-selected-border) !important;
+  box-shadow: var(--inv-slot-selected-glow);
+}
+
+.inventory-slot-number {
+  left: 0;
+}
+
+// the hotbar number stands top left, the count top right
+.inventory-slot .item-hotslot-header-wrapper {
+  justify-content: flex-end !important;
+}
+
+// worn panel: the 14 worn slots around the character
+.inventory-worn {
+  @include glass;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2vh;
+  padding: 1.4vh 1.6vh 1.8vh;
+}
+
+// the game draws the player's ped in the middle of the panel (modules/pedpreview/client.lua): nothing may cover it
+.inventory-worn-live {
+  background-color: var(--inv-worn-bg);
+  background-image: none;
+  backdrop-filter: none;
+}
+
+.inventory-worn-title {
+  @include caps(1.55vh, 0.14em);
+  text-shadow: var(--inv-title-glow);
+}
+
+.inventory-worn-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+}
+
+.worn-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75vh;
+}
+
+.worn-character {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.worn-silhouette {
+  height: 46vh;
+  opacity: 0.5;
+}
+
+.worn-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9vh;
+}
+
+.worn-row-right {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.worn-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15vh;
+  width: 10.5vh;
+}
+
+.worn-row-kind {
+  @include caps(1.15vh, 0.12em);
+  color: var(--inv-text-dim);
+}
+
+.worn-row-label {
+  overflow: hidden;
+  font-family: var(--inv-body-font);
+  font-size: 1.4vh;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--inv-text-dim);
+
+  .worn-row-filled & {
+    color: var(--inv-text);
+  }
+}
+
+.inventory-slot-clothing {
+  flex: none;
+  width: $wornSlot;
+  height: $wornSlot;
+  position: relative;
+  background-color: var(--inv-clothing-bg);
+  background-repeat: no-repeat;
+  background-position: center;
+  image-rendering: -webkit-optimize-contrast;
   color: var(--inv-text);
+  border-radius: var(--inv-slot-radius);
+  border: var(--inv-clothing-border);
+
+  .worn-row-filled & {
+    border-style: solid;
+  }
+
+  // the panel writes the kind and the name beside the slot: inside, the icon only
+  .item-slot-info-wrapper,
+  .inventory-slot-label-box {
+    display: none;
+  }
 
   #{$themed} & {
+    transition: all 0.2s ease;
+
+    &:hover {
+      border-color: var(--inv-accent);
+      box-shadow: 0 0 12px var(--inv-halo);
+    }
+  }
+}
+
+// item card and its actions on one line
+.inventory-control {
+  @include glass;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.2vh;
+  padding: 1.1vh 1.4vh;
+}
+
+.inventory-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3vh;
+}
+
+.inventory-card-title {
+  @include caps(1.6vh, 0.1em);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: var(--inv-title-glow);
+}
+
+.inventory-card-meta {
+  font-size: 1.35vh;
+  color: var(--inv-text-dim);
+  text-shadow: none;
+}
+
+.inventory-card-description {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--inv-body-font);
+  font-size: 1.4vh;
+  line-height: 1.4;
+  color: var(--inv-text);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.inventory-control-wrapper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.7vh;
+}
+
+.inventory-control-input,
+.inventory-control-button,
+.inventory-control .useful-controls-button {
+  box-sizing: border-box;
+  height: 4.2vh;
+  border-radius: var(--inv-control-radius);
+  transition: 200ms;
+}
+
+.inventory-control-input {
+  width: 5.6vh;
+  padding: 0;
+  font-family: var(--inv-mono);
+  font-size: 1.8vh;
+  text-align: center;
+  outline: none;
+  color: var(--inv-control-text);
+  background-color: var(--inv-input-bg);
+  border: var(--inv-input-border);
+
+  &:focus-within {
+    background-color: var(--inv-input-focus-bg);
+  }
+}
+
+.inventory-control-button {
+  @include caps(1.45vh, 0.1em);
+  padding: 0 1.4vh;
+  font-weight: var(--inv-button-weight);
+  color: var(--inv-control-text);
+  background-color: var(--inv-button-bg);
+  border: var(--inv-button-border);
+
+  &:hover {
+    cursor: pointer;
+    background-color: var(--inv-button-hover-bg);
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.inventory-control-primary {
+  color: var(--inv-primary-text);
+  background-color: var(--inv-primary-bg);
+
+  &:hover {
+    background-color: var(--inv-primary-hover-bg);
+  }
+}
+
+.inventory-control .useful-controls-button {
+  position: static !important;
+  width: 4.2vh;
+}
+
+#{$themed} .inventory-control {
+  .inventory-control-input {
+    text-shadow: 0 0 5px var(--inv-glow);
+
+    &:focus-within {
+      border-color: var(--inv-accent);
+      box-shadow: 0 0 10px var(--inv-glow);
+    }
+  }
+
+  .inventory-control-button:not(.inventory-control-primary) {
     text-shadow: 0 0 5px var(--inv-glow);
   }
-}
 
-.LabelText {
-  font-size: 20px;
-  font-family: var(--inv-mono);
-  padding-right: 10px;
-  color: var(--inv-text);
-
-  #{$themed} & {
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    text-shadow: 0 0 8px var(--inv-glow);
-  }
-}
-
-.iconWrapper,
-.iconWrapper2 {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--inv-icon-bg);
-  padding: 6px;
-  border-radius: var(--inv-icon-radius);
-  margin-right: 12px;
-  width: 20px;
-  height: 20px;
-  color: var(--inv-text);
-
-  #{$themed} & {
-    box-shadow: 0px 2px 20px 4px var(--inv-halo);
-    border: 1px solid var(--inv-line-strong);
-  }
-}
-
-.iconWrapper2 {
-  width: 25px;
-  height: 25px;
-}
-
-.iconWrapper svg {
-  font-size: 15px;
-}
-
-.WeightBarWrap {
-  height: 4px;
-  flex: 1;
-  padding-bottom: 8px;
-}
-
-.WeightBarWrap2 {
-  height: 5px;
-  flex: 1;
-  padding-bottom: 8px;
-}
-
-.LabelName {
-  display: flex;
-  align-items: center;
-  width: 26.5vw;
-  font-size: 25px;
-  font-family: var(--inv-mono);
-  padding-left: 6px;
-  color: var(--inv-text);
-
-  #{$themed} & {
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    text-shadow: 0 0 10px var(--inv-glow);
-  }
-}
-
-@media screen and (max-width: 1700px) {
-  .RegularSlots {
-    margin-left: 32.5vw;
-  }
-
-  .LabelName {
-    width: 32.5vw;
-  }
-}
-
-@media screen and (max-width: 1400px) {
-  .RegularSlots {
-    grid-template-columns: repeat(5, 65px);
-    grid-auto-rows: 65px;
-    margin-left: 31.5vw;
-  }
-
-  .LabelName {
-    width: 31.5vw;
-  }
-
-  .Clothing1,
-  .Clothing2 {
-    grid-template-columns: 58px;
-    grid-auto-rows: 58px;
-  }
-
-  .inventory-grid-container {
-    grid-template-columns: repeat(5, 65px);
-    grid-auto-rows: 65px;
-  }
-
-  .inventory-grid-container-user {
-    width: 53rem;
-  }
-
-  .inventory-slot-number {
-    height: 7px;
-    width: 7px;
-    font-size: 6px;
-  }
-}
-
-@media screen and (min-width: 2500px) {
-  .RegularSlots {
-    margin-left: 20.5vw;
-  }
-
-  .LabelName {
-    width: 20.5vw;
-  }
-}
-
-@media screen and (min-width: 3400px) {
-  .RegularSlots {
-    margin-left: 15vw;
-  }
-
-  .LabelName {
-    width: 15vw;
+  .inventory-control-button:hover {
+    border-color: var(--inv-accent);
+    box-shadow: 0 0 15px var(--inv-glow);
   }
 }

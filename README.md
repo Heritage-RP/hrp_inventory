@@ -12,6 +12,14 @@ A complete inventory system for FiveM, implementing items, weapons, shops, and m
 Fork of ox_inventory for the core of Heritage-RP/PRODUCTION-SERVER: its patches, all generic, are listed in
 [PATCHES.md](PATCHES.md).
 
+Convars the fork adds (replicated, `setr`):
+
+| Convar | Default | Effect |
+|---|---|---|
+| `hrp_ui_theme` | `neutral` | Look of the page: `neutral` (upstream) or a theme a resource declares (`hrp_ui_theme '<path>/<name>.css'`) |
+| `inventory:pedpreview` | `1` | The player's real ped in the middle of the worn panel, drawn by an empty frontend menu (`GivePedToPauseMenu`); `0` keeps a silhouette |
+| `inventory:pedx` | `0.5` | Where the game draws that ped across the screen (0.3–0.7 of the width): the worn panel is centred there |
+
 ## 📚 Documentation
 
 https://coxdocs.dev/ox_inventory
