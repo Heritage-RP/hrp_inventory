@@ -55,7 +55,8 @@ end
 ---Whether the frontend menu open now is the preview's (canOpenInventory must not take it for the pause menu).
 ---@return boolean
 function PedPreview.owns()
-    return active and GetCurrentFrontendMenuVersion() == joaat(PedPreview.MENU)
+    -- compared as unsigned: a hash may come back signed from one side and not from the other
+    return active and (GetCurrentFrontendMenuVersion() & 0xFFFFFFFF) == (joaat(PedPreview.MENU) & 0xFFFFFFFF)
 end
 
 ---Opens the empty frontend menu and gives it the player's ped; the page shows the see-through middle once it is there.
