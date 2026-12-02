@@ -3,6 +3,7 @@ if not lib.checkDependency('ox_core', '0.21.3', true) then return end
 local Ox = require '@ox_core.lib.init' --[[@as OxServer]]
 
 local Inventory = require 'modules.inventory.server'
+local Owned = require 'modules.vehicles.owned'
 
 AddEventHandler('ox:playerLogout', server.playerDropped)
 
@@ -59,5 +60,6 @@ end
 ---@return number | string
 ---@diagnostic disable-next-line: duplicate-set-field
 function server.getOwnedVehicleId(entityId)
-    return Ox.GetVehicleFromEntity(entityId)?.id
+    -- a row another resource keeps in the vehicles table (state bag, modules/vehicles/owned.lua)
+    return Owned.id(Ox.GetVehicleFromEntity(entityId)?.id, Entity(entityId).state[Owned.STATE])
 end
