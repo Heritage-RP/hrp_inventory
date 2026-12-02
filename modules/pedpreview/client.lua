@@ -6,6 +6,7 @@ local PedPreview = require 'modules.pedpreview.shared'
 local enabled = PedPreview.enabled(GetConvar(PedPreview.CONVAR, '1'))
 local x = PedPreview.x(GetConvar(PedPreview.CONVAR_X, tostring(PedPreview.X)))
 local active = false
+local openings = 0
 local clone ---@type number?
 local background ---@type number[]?
 local refreshAt ---@type number?
@@ -68,6 +69,8 @@ function PedPreview.open()
     if not PedPreview.canOpen(enabled, active, IsPauseMenuActive()) then return end
 
     active = true
+    openings = openings + 1
+    local opening = openings
     background = { GetHudColour(PedPreview.BACKGROUND_COLOUR) }
     ReplaceHudColourWithRgba(PedPreview.BACKGROUND_COLOUR, 0, 0, 0, 0)
     ActivateFrontendMenu(joaat(PedPreview.MENU), false, -1)
@@ -89,9 +92,15 @@ function PedPreview.open()
 
         -- the page has the cursor: the frontend keeps neither its own nor its keys (Escape closes the inventory)
         TakeControlOfFrontend()
-        SetMouseCursorVisible(false)
         tellPage(true)
         HrpLog.debug('ped preview opened', { x = x })
+
+        -- hidden once, the frontend's cursor came back behind the page's (a new give, a click): hidden at every frame
+        -- for as long as this opening lasts (PRODUCTION-SERVER#953)
+        while active and openings == opening do
+            SetMouseCursorVisible(false)
+            Wait(0)
+        end
     end)
 end
 

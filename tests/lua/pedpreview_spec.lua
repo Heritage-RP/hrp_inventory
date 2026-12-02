@@ -81,7 +81,7 @@ do
         ActivateFrontendMenu = function() log('activate') end,
         IsFrontendReadyForControl = function() return now >= readyAt end,
         GetGameTimer = function() return now end,
-        TakeControlOfFrontend = function() end, SetMouseCursorVisible = function() end,
+        TakeControlOfFrontend = function() end, SetMouseCursorVisible = function(on) log('cursor', on) end,
         ReleaseControlOfFrontend = function() end, SetFrontendActive = function() end,
         IsPauseMenuActive = function() return false end,
         GetCurrentFrontendMenuVersion = function() return 0 end,
@@ -125,12 +125,33 @@ do
     check('the page shows the see-through middle once the ped is given', last('nui') and last('nui').args[1] == true
         and last('nui').at >= (give and give.at or math.huge))
 
+    -- PRODUCTION-SERVER#953: the frontend's cursor showed again behind the page's; it is hidden at every frame
+    local cursorsBefore = count('cursor')
+    run(320)
+    check('the game cursor is hidden at every frame while the preview is open (#953)', count('cursor') - cursorsBefore >= 15)
+    check('the game cursor is only ever hidden', last('cursor') and last('cursor').args[1] == false)
+
     -- a clothing change: a new clone, given GIVE_DELAY later too
     PedPreview.refresh()
     run(1000)
     local reclone, regive = last('clone'), last('give')
     check('a refresh gives a new clone', reclone ~= clone and regive ~= give and regive.args[1] == reclone.args[1])
     check('a refresh waits GIVE_DELAY before the give too', regive.at - reclone.at >= (PedPreview.GIVE_DELAY or math.huge))
+    PedPreview.close()
+    run(100)
+    local cursorsClosed = count('cursor')
+    run(320)
+    check('closed: the cursor is left alone', count('cursor') == cursorsClosed)
+
+    -- open, close and open again: one loop hides the cursor, not two
+    PedPreview.open()
+    run(16)
+    PedPreview.close()
+    PedPreview.open()
+    run(1000)
+    local reopened = count('cursor')
+    run(320)
+    check('reopened at once: one hide per frame, not two', count('cursor') - reopened <= 21)
     PedPreview.close()
     run(100)
 
