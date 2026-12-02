@@ -133,7 +133,7 @@
     "clothing": "Vêtements",
     "crafting_recipe_note": "Note de recette",
     "earrings": "Boucles d'oreilles",
-    "firstaid": "Trousse de secours",
+    "firstaid": "Trousse de soins",
     "garbage": "Déchets",
     "glasses": "Lunettes",
     "gloves": "Gants",
@@ -360,7 +360,7 @@
     "blank_book": "Un carnet aux pages vierges. Utilisez-le pour écrire.",
     "blank_sheet": "Une feuille de papier vierge. Utilisez-la pour écrire.",
     "cloth_scrap": "Des chiffons de tissu. De quoi refaire des vêtements.",
-    "firstaid": "Une trousse de secours pour relever les blessés à terre.",
+    "firstaid": "Une trousse de soins pour relever les blessés à terre.",
     "lore_document": "Utilisez-le pour le lire."
   }
 }
