@@ -93,6 +93,8 @@ $themed: ":root:not([data-theme='neutral'])";
   --inv-glass-radius: 4px;
   --inv-scanlines: none;
   --inv-worn-bg: transparent; // the worn panel while the game draws the ped in it: see-through
+  // around that see-through middle, the header and the two columns of worn slots keep a glass backing of their own
+  --inv-worn-strip-bg: var(--inv-glass-bg);
   --inv-heading-rule: 1px solid rgba(255, 255, 255, 0.12);
   --inv-title-glow: none;
   --inv-text-dim: rgba(193, 194, 197, 0.6);
@@ -195,6 +197,7 @@ $themed: ":root:not([data-theme='neutral'])";
   --inv-glass-radius: var(--hrp-radius-panel, var(--hrp-radius));
   --inv-scanlines: repeating-linear-gradient(0deg, rgba(0, 0, 0, var(--hrp-scanline-opacity, 0)) 0 1px, transparent 1px 3px);
   --inv-worn-bg: transparent;
+  --inv-worn-strip-bg: var(--inv-glass-bg);
   --inv-heading-rule: 2px solid var(--hrp-accent);
   --inv-title-glow: 0 0 6px var(--hrp-accent-glow);
   --inv-text-dim: var(--hrp-fg-muted);
@@ -805,7 +808,16 @@ button:active {
 $slot: 8.4vh;
 $slotGap: 0.9vh;
 $wornSlot: 6.2vh;
+$wornText: 10vh;
+$wornGap: 0.9vh;
+$wornColumn: $wornSlot + $wornGap + $wornText;
 $columnGap: 2vh;
+// the worn panel's padding and header: their sum is WORN_HEADER / WORN_FOOTER of helpers/layout.ts
+$wornPadTop: 1.4vh;
+$wornHeader: 3.4vh;
+$wornHeaderGap: 1.2vh;
+$wornPadBottom: 1.8vh;
+$wornPadSide: 1.6vh;
 
 @mixin glass {
   box-sizing: border-box;
@@ -817,6 +829,19 @@ $columnGap: 2vh;
   backdrop-filter: blur(var(--inv-glass-blur));
 }
 
+// the glass backing of the worn panel's header and columns around the see-through middle (fixed scanlines: the strips
+// meet without a seam)
+@mixin worn-strip {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  background-color: var(--inv-worn-strip-bg);
+  background-image: var(--inv-scanlines);
+  background-attachment: fixed;
+  backdrop-filter: blur(var(--inv-glass-blur));
+  pointer-events: none;
+}
+
 @mixin caps($size, $tracking: 0.12em) {
   font-family: var(--inv-mono);
   font-size: $size;
@@ -825,25 +850,25 @@ $columnGap: 2vh;
 }
 
 .inventory-wrapper {
-  --inv-middle-w: 58vh;
+  --inv-middle-w: 60vh;
   position: relative;
   width: 100%;
   height: 100%;
 }
 
+// the three panels share one top, `--inv-worn-top` (helpers/layout.ts middleLayout: the worn slots span the ped)
 .inventory-column {
   position: absolute;
-  top: 50%;
+  top: calc(var(--inv-worn-top, 0.175) * 100vh);
   display: flex;
   flex-direction: column;
   gap: 1.4vh;
-  transform: translateY(-50%);
 }
 
 .inventory-column-middle {
   left: calc(var(--inv-ped-x, 0.5) * 100%);
   width: var(--inv-middle-w);
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
 }
 
 .inventory-column-left {
@@ -959,17 +984,60 @@ $columnGap: 2vh;
 // worn panel: the 14 worn slots around the character
 .inventory-worn {
   @include glass;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 1.2vh;
-  padding: 1.4vh 1.6vh 1.8vh;
+  gap: $wornHeaderGap;
+  padding: $wornPadTop $wornPadSide $wornPadBottom;
+
+  .inventory-worn-header {
+    box-sizing: border-box;
+    height: $wornHeader;
+    align-items: flex-end;
+  }
 }
 
-// the game draws the player's ped in the middle of the panel (modules/pedpreview/client.lua): nothing may cover it
+// the game draws the player's ped in the middle of the panel (modules/pedpreview/client.lua): nothing may cover it.
+// The header and the two columns keep a glass backing (`--inv-worn-strip-bg`), a window frame around the ped, so their
+// texts read over a bright sky as well as on the other panels.
 .inventory-worn-live {
   background-color: var(--inv-worn-bg);
   background-image: none;
   backdrop-filter: none;
+
+  &::before {
+    @include worn-strip;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: $wornPadTop + $wornHeader + $wornHeaderGap;
+    border-radius: var(--inv-glass-radius) var(--inv-glass-radius) 0 0;
+  }
+
+  .inventory-worn-body {
+    position: relative;
+
+    &::before,
+    &::after {
+      @include worn-strip;
+      top: 0;
+      bottom: -$wornPadBottom;
+      width: $wornPadSide + $wornColumn + 0.6vh;
+    }
+
+    &::before {
+      left: -$wornPadSide;
+      border-right: 1px solid var(--inv-line-faint);
+      border-radius: 0 0 0 var(--inv-glass-radius);
+    }
+
+    &::after {
+      right: -$wornPadSide;
+      border-left: 1px solid var(--inv-line-faint);
+      border-radius: 0 0 var(--inv-glass-radius) 0;
+    }
+  }
 }
 
 .inventory-worn-title {
@@ -981,12 +1049,14 @@ $columnGap: 2vh;
   display: flex;
   justify-content: space-between;
   align-items: stretch;
+  // the ped and its margins (helpers/layout.ts middleLayout)
+  height: calc(var(--inv-worn-body-h, 0.56) * 100vh);
 }
 
 .worn-column {
   display: flex;
   flex-direction: column;
-  gap: 0.75vh;
+  justify-content: space-between;
 }
 
 .worn-character {
@@ -998,14 +1068,15 @@ $columnGap: 2vh;
 }
 
 .worn-silhouette {
-  height: 46vh;
+  // the size of the ped the game would draw there (PED_BAND)
+  height: calc(var(--inv-ped-h, 0.51) * 100vh);
   opacity: 0.5;
 }
 
 .worn-row {
   display: flex;
   align-items: center;
-  gap: 0.9vh;
+  gap: $wornGap;
 }
 
 .worn-row-right {
@@ -1017,7 +1088,7 @@ $columnGap: 2vh;
   display: flex;
   flex-direction: column;
   gap: 0.15vh;
-  width: 10.5vh;
+  width: $wornText;
 }
 
 .worn-row-kind {

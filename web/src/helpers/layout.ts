@@ -95,3 +95,43 @@ export function previewX(value: unknown): number {
   }
   return Math.min(0.7, Math.max(0.3, number));
 }
+
+/**
+ * Where the game draws the ped of the character preview, top of the head to the feet, as fractions of the screen
+ * height (frontend menu, `GivePedToPauseMenu(ped, 1)`): measured in game at 1920×1080, 285 px to 830 px. The frontend
+ * menu scales with the screen height, so the same fractions hold at any 16:9 resolution.
+ */
+export const PED_BAND = { top: 0.26, bottom: 0.77 } as const;
+
+/** Room left above the head and under the feet, inside the see-through middle of the worn panel. */
+export const PED_MARGIN = 0.025;
+/** Above the worn slots: the panel's top padding, its header and the gap under it (index.scss: 1.4 + 3.4 + 1.2 vh). */
+export const WORN_HEADER = 0.06;
+/** Under the worn slots: the panel's bottom padding (index.scss: 1.8 vh). */
+export const WORN_FOOTER = 0.018;
+/** Between the worn panel and the item card under it (index.scss: the column gap, 1.4 vh). */
+export const CONTROL_GAP = 0.014;
+
+/** The middle column top to bottom, in fractions of the screen height (CSS reads them as `--inv-worn-*`). */
+export interface MiddleLayout {
+  /** Top of the worn panel, and of the two other panels. */
+  panelTop: number;
+  /** The worn slots and the see-through middle: the whole ped stands between `bodyTop` and `bodyBottom`. */
+  bodyTop: number;
+  bodyBottom: number;
+  /** Bottom of the worn panel. */
+  panelBottom: number;
+  /** Top of the item card and its actions, under the ped's feet. */
+  controlTop: number;
+}
+
+/**
+ * The middle column around the ped (PRODUCTION-SERVER#928): the worn slots and their see-through middle span the ped
+ * with `PED_MARGIN` above and under it, the header above, the item card below — nothing of the page over the ped.
+ */
+export function middleLayout(band: { top: number; bottom: number } = PED_BAND): MiddleLayout {
+  const bodyTop = band.top - PED_MARGIN;
+  const bodyBottom = band.bottom + PED_MARGIN;
+  const panelBottom = bodyBottom + WORN_FOOTER;
+  return { panelTop: bodyTop - WORN_HEADER, bodyTop, bodyBottom, panelBottom, controlTop: panelBottom + CONTROL_GAP };
+}

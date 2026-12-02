@@ -73,9 +73,15 @@ local function newItem(data)
 	ItemList[data.name] = data
 end
 
+-- Labels in the server's language (modules/items/labels.lua): `items.<name>` (`item_descriptions.<name>`) of the
+-- locales before the label (description) written with the item, for the items of this resource and the declared ones.
+local Labels = require 'modules.items.labels'
+local ownLabels = lib.getLocales()
+
 for type, data in pairs(lib.load('data.weapons') or {}) do
 	for k, v in pairs(data) do
 		v.name = k
+		Labels.apply(ownLabels, k, v)
 		v.close = type == 'Ammo' and true or false
         v.weight = v.weight or 0
 
@@ -108,6 +114,7 @@ end
 
 for k, v in pairs(lib.load('data.items') or {}) do
 	v.name = k
+	Labels.apply(ownLabels, k, v)
 	local success, response = pcall(newItem, v)
 
     if not success then
@@ -127,9 +134,26 @@ local function reportDeclared(level, message, attrs)
     if level ~= 'info' then warn(('%s: %s'):format(message, json.encode(attrs))) end
 end
 
+--- The item labels and descriptions of a resource's own locales, in the language of this side.
+---@param resource string
+local function declaredLabels(resource)
+    local decoded = {}
+
+    for i, file in ipairs(Labels.files(lib.getLocaleKey())) do
+        local raw = LoadResourceFile(resource, file)
+        local ok, data = false, nil
+
+        if raw then ok, data = pcall(json.decode, raw) end
+        decoded[i] = ok and data or nil
+    end
+
+    return Labels.dictionary(decoded[1], decoded[2])
+end
+
 ---@param resource string
 local function loadDeclared(resource)
     local files = GetNumResourceMetadata(resource, Declared.METADATA)
+    local labels
 
     for i = 0, (files or 0) - 1 do
         local file = GetResourceMetadata(resource, Declared.METADATA, i)
@@ -154,6 +178,8 @@ local function loadDeclared(resource)
                 else
                     local previous = ItemList[name]
                     data.name = name
+                    labels = labels or declaredLabels(resource)
+                    Labels.apply(labels, name, data)
                     local success, response = pcall(newItem, data)
 
                     if not success then

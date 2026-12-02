@@ -1,11 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  CONTROL_GAP,
+  PED_BAND,
+  WORN_FOOTER,
+  WORN_HEADER,
   WORN_LABELS,
   WORN_LEFT,
   WORN_RIGHT,
   gridSlots,
   isWornSlot,
   kilograms,
+  middleLayout,
   previewX,
   selectedItem,
   weightSegments,
@@ -116,5 +123,55 @@ describe('preview place (#928)', () => {
   it('keeps the three panels on screen', () => {
     expect(previewX('0.9')).toBe(0.7);
     expect(previewX(0.1)).toBe(0.3);
+  });
+});
+
+// Seen in game at 1920×1080 (2026-12-02): the ped stood from 26 % to 77 % of the screen height, the worn panel ended
+// at 73 % and the item card (« Survolez un objet… », UTILISER, DONNER) sat over its legs and feet.
+describe('middle column around the ped (#928)', () => {
+  const layout = middleLayout();
+
+  it('keeps the whole ped, head to feet, inside the worn slots and their see-through middle', () => {
+    expect(layout.bodyTop).toBeLessThan(PED_BAND.top);
+    expect(layout.bodyBottom).toBeGreaterThan(PED_BAND.bottom);
+  });
+
+  it('spans at least 24 % to 80 % of the screen height with the worn panel', () => {
+    expect(layout.panelTop).toBeLessThanOrEqual(0.24);
+    expect(layout.panelBottom).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it('puts the item card under the ped, not over its legs', () => {
+    expect(layout.controlTop).toBeGreaterThan(PED_BAND.bottom);
+    expect(layout.controlTop).toBeGreaterThanOrEqual(layout.panelBottom);
+  });
+
+  it('leaves room on screen for the item card (two lines of description: about 9 % of the height)', () => {
+    expect(layout.panelTop).toBeGreaterThan(0.05);
+    expect(layout.controlTop + 0.09).toBeLessThanOrEqual(0.97);
+  });
+
+  it('stacks header, body, footer and gap in order', () => {
+    expect(layout.bodyTop - layout.panelTop).toBeCloseTo(WORN_HEADER);
+    expect(layout.panelBottom - layout.bodyBottom).toBeCloseTo(WORN_FOOTER);
+    expect(layout.controlTop - layout.panelBottom).toBeCloseTo(CONTROL_GAP);
+  });
+
+  it('matches the sizes of index.scss (padding, header, gap)', () => {
+    const scss = readFileSync(join(__dirname, '..', 'src', 'index.scss'), 'utf8');
+    const vh = (name: string) => {
+      const match = scss.match(new RegExp(`\\$${name}:\\s*([\\d.]+)vh;`));
+      expect(match, `$${name} in index.scss`).not.toBeNull();
+      return Number(match?.[1]) / 100;
+    };
+    expect(vh('wornPadTop') + vh('wornHeader') + vh('wornHeaderGap')).toBeCloseTo(WORN_HEADER);
+    expect(vh('wornPadBottom')).toBeCloseTo(WORN_FOOTER);
+    expect(scss).toMatch(/\.inventory-column \{[^}]*gap: 1\.4vh;/);
+  });
+
+  it('follows a band measured elsewhere', () => {
+    const moved = middleLayout({ top: 0.3, bottom: 0.7 });
+    expect(moved.bodyTop).toBeLessThan(0.3);
+    expect(moved.bodyBottom).toBeGreaterThan(0.7);
   });
 });

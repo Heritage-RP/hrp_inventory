@@ -22,6 +22,10 @@ allowArmed, client, server, any extra field such as `satiety`), with three JSON 
 - `client.image`: with `images`, a file name is read from that folder of the resource and an item without an image
   shows `<images>/<name>.png`; without `images`, a file name is one of the inventory's own images (`web/images`).
 
+`label` is the text shown when the server's language has none: the resource's own `locales/en.json` and
+`locales/<ox:locale>.json` (in its `files` for the client) may name the item `{ "items": { "wood": "Bois" } }`, and
+that text wins (modules/items/labels.lua).
+
 This file has no FiveM call: shared.lua reads the resources and hands their decoded files to `convert`.
 ]]
 

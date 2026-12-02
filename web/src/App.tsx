@@ -101,11 +101,18 @@ debugData([
   },
 ]);
 
-// In a browser (development, screenshots): the texts of `?locale=<code>` (fr by default), as the client's `init` sends them
+// In a browser (development, screenshots): the texts of `?locale=<code>` (fr by default), as the client's `init` sends
+// them, and the item labels of that locale (`items`, which the client resolves into the item list it sends)
 if (import.meta.env.DEV && isEnvBrowser()) {
   const code = new URLSearchParams(window.location.search).get('locale') === 'en' ? 'en' : 'fr';
   (code === 'en' ? import('../../locales/en.json') : import('../../locales/fr.json')).then(({ default: texts }) => {
-    for (const [name, text] of Object.entries(texts as Record<string, string>)) if (name.startsWith('ui_')) Locale[name] = text;
+    const { items, ...rest }: { items?: Record<string, string> } & Record<string, unknown> = texts;
+    for (const [name, text] of Object.entries(rest)) {
+      if (name.startsWith('ui_') && typeof text === 'string') Locale[name] = text;
+    }
+    for (const [name, label] of Object.entries(items ?? {})) {
+      Items[name] = { name, stack: true, usable: true, close: true, count: 0, ...Items[name], label };
+    }
   });
 }
 
