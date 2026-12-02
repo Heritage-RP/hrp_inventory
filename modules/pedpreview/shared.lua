@@ -5,13 +5,16 @@
 -- changes the ped's look while the inventory is open (clothing) asks for a new clone with `refreshPedPreview`.
 --
 -- Convars (replicated, `setr`): `inventory:pedpreview` (1 by default, 0 keeps the silhouette) and `inventory:pedx`, the
--- horizontal place of the ped on screen (fraction of the width, 0.5 by default) where the page centres the worn panel.
+-- horizontal place of the ped on screen (fraction of the width, 0.5 by default) where the page centres the worn panel,
+-- and `inventory:pedlight` (0 by default), the pause menu's light on the ped: it made the ped stand out over the
+-- inventory (PRODUCTION-SERVER#954). Read at each give: `setr inventory:pedlight 1` then a new clone shows it.
 -- These rules are pure: tests/lua/pedpreview_spec.lua checks them.
 
 local PedPreview = {}
 
 PedPreview.CONVAR = 'inventory:pedpreview'
 PedPreview.CONVAR_X = 'inventory:pedx'
+PedPreview.CONVAR_LIGHT = 'inventory:pedlight'
 PedPreview.MENU = 'FE_MENU_VERSION_EMPTY_NO_BACKGROUND'
 -- HUD colour of the frontend menu's background, made transparent while the preview is open and given back after
 PedPreview.BACKGROUND_COLOUR = 117
@@ -33,6 +36,18 @@ function PedPreview.enabled(value)
     local text = tostring(value):match('^%s*(.-)%s*$'):lower()
 
     return text ~= '0' and text ~= 'false' and text ~= 'off'
+end
+
+---Whether the frontend menu lights the ped as the pause menu does (`SetPauseMenuPedLighting`): off by default, only
+---`1`, `true` or `on` (case-insensitive) turns it on.
+---@param value any
+---@return boolean
+function PedPreview.lighting(value)
+    if value == nil then return false end
+
+    local text = tostring(value):match('^%s*(.-)%s*$'):lower()
+
+    return text == '1' or text == 'true' or text == 'on'
 end
 
 ---The ped's horizontal place on screen for a convar value: a fraction of the width (a comma works too), kept within

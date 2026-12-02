@@ -43,7 +43,7 @@ local function giveClone()
     if not active or clone ~= made then return true end
 
     GivePedToPauseMenu(made, 1)
-    SetPauseMenuPedLighting(true)
+    SetPauseMenuPedLighting(PedPreview.lighting(GetConvar(PedPreview.CONVAR_LIGHT, '0')))
     SetPauseMenuPedSleepState(true)
 
     return true
