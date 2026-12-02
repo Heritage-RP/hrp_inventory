@@ -42,6 +42,102 @@ do
     check('other resources can refresh the preview', source:find("exports%('refreshPedPreview', PedPreview%.refresh%)") ~= nil)
 end
 
+-- modules/pedpreview/client.lua against stubbed natives and a frame scheduler (PRODUCTION-SERVER#928, seen in game on
+-- 2026-12-02): a ped given to the frontend menu in the same frame it is cloned, as the menu turns ready, is never
+-- drawn, and a too-early give leaves the menu's slot empty until it closes. It must wait GIVE_DELAY first.
+do
+    local now, threads, calls = 0, {}, {}
+    local readyAt, nextId = 0, 100
+
+    local function log(name, ...) calls[#calls + 1] = { name = name, at = now, args = { ... } } end
+    local function last(name)
+        for i = #calls, 1, -1 do if calls[i].name == name then return calls[i] end end
+    end
+    local function count(name)
+        local n = 0
+        for _, c in ipairs(calls) do if c.name == name then n = n + 1 end end
+        return n
+    end
+
+    local env = setmetatable({
+        GetConvar = function(_, default) return default end,
+        SendNUIMessage = function(m) log('nui', m.data.active) end,
+        ClearPedInPauseMenu = function() log('clear') end,
+        ClonePed = function() nextId = nextId + 1; log('clone', nextId); return nextId end,
+        DoesEntityExist = function() return true end,
+        DeleteEntity = function(e) log('delete', e) end,
+        SetEntityVisible = function() end, SetEntityCollision = function() end,
+        SetEntityInvincible = function() end, FreezeEntityPosition = function() end,
+        GivePedToPauseMenu = function(ped) log('give', ped) end,
+        SetPauseMenuPedLighting = function() end, SetPauseMenuPedSleepState = function() end,
+        GetHudColour = function() return 1, 2, 3, 4 end, ReplaceHudColourWithRgba = function() end,
+        ActivateFrontendMenu = function() log('activate') end,
+        IsFrontendReadyForControl = function() return now >= readyAt end,
+        GetGameTimer = function() return now end,
+        TakeControlOfFrontend = function() end, SetMouseCursorVisible = function() end,
+        ReleaseControlOfFrontend = function() end, SetFrontendActive = function() end,
+        IsPauseMenuActive = function() return false end,
+        GetCurrentFrontendMenuVersion = function() return 0 end,
+        joaat = function() return 0 end,
+        PlayerPedId = function() return 1 end,
+        cache = { ped = 1, resource = 'ox_inventory' },
+        HrpLog = { debug = function(msg) log('debug', msg) end, warn = function(msg) log('warn', msg) end },
+        AddEventHandler = function() end,
+        CreateThread = function(fn) threads[#threads + 1] = { co = coroutine.create(fn), wake = now } end,
+        Wait = function(ms) coroutine.yield(ms or 0) end,
+        require = function() return dofile('modules/pedpreview/shared.lua') end,
+    }, { __index = _G })
+
+    local PedPreview = assert(loadfile('modules/pedpreview/client.lua', 't', env))()
+
+    -- one frame is 16 ms: every thread that is due runs until its next Wait
+    local function run(ms)
+        local stop = now + ms
+        while now < stop do
+            for _, t in ipairs(threads) do
+                if coroutine.status(t.co) ~= 'dead' and t.wake <= now then
+                    local ok, waited = coroutine.resume(t.co)
+                    assert(ok, waited)
+                    t.wake = now + math.max(waited or 0, 1)
+                end
+            end
+            now = now + 16
+        end
+    end
+
+    check('the give waits after the clone', type(PedPreview.GIVE_DELAY) == 'number' and PedPreview.GIVE_DELAY >= 50)
+
+    readyAt = 48
+    PedPreview.open()
+    run(1000)
+    local clone, give = last('clone'), last('give')
+    check('opening gives the ped to the frontend menu', clone ~= nil and give ~= nil and give.args[1] == clone.args[1])
+    check('not in the frame it is cloned: GIVE_DELAY later',
+        clone ~= nil and give ~= nil and give.at - clone.at >= (PedPreview.GIVE_DELAY or math.huge))
+    check('the page shows the see-through middle once the ped is given', last('nui') and last('nui').args[1] == true
+        and last('nui').at >= (give and give.at or math.huge))
+
+    -- a clothing change: a new clone, given GIVE_DELAY later too
+    PedPreview.refresh()
+    run(1000)
+    local reclone, regive = last('clone'), last('give')
+    check('a refresh gives a new clone', reclone ~= clone and regive ~= give and regive.args[1] == reclone.args[1])
+    check('a refresh waits GIVE_DELAY before the give too', regive.at - reclone.at >= (PedPreview.GIVE_DELAY or math.huge))
+    PedPreview.close()
+    run(100)
+
+    -- the inventory closes while the clone waits: nothing is given, the page keeps the silhouette, no warning
+    local gives, warns = count('give'), count('warn')
+    readyAt = now
+    PedPreview.open()
+    run(32)
+    PedPreview.close()
+    run(1000)
+    check('closed during the wait: nothing given', count('give') == gives)
+    check('closed during the wait: no warning', count('warn') == warns)
+    check('closed during the wait: the page is told the preview is off', last('nui') and last('nui').args[1] == false)
+end
+
 if failures > 0 then
     io.write(failures, ' failure(s)\n')
     os.exit(1)

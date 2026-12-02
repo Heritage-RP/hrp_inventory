@@ -22,23 +22,27 @@ local function dropClone()
     clone = nil
 end
 
----A local, invisible clone of the player's ped, handed to the frontend menu (it draws its own copy).
+---A local, invisible clone of the player's ped, handed to the frontend menu (it draws its own copy) GIVE_DELAY later.
+---Runs in a thread. True when the ped is given, or when the preview closed or cloned again meanwhile (nothing to do).
 local function giveClone()
     dropClone()
 
     local ped = cache.ped or PlayerPedId()
-    clone = ClonePed(ped, false, false, true)
+    local made = ClonePed(ped, false, false, true)
 
-    if not clone or clone == 0 then
-        clone = nil
-        return false
-    end
+    if not made or made == 0 then return false end
 
-    SetEntityVisible(clone, false, false)
-    SetEntityCollision(clone, false, false)
-    SetEntityInvincible(clone, true)
-    FreezeEntityPosition(clone, true)
-    GivePedToPauseMenu(clone, 1)
+    clone = made
+    SetEntityVisible(made, false, false)
+    SetEntityCollision(made, false, false)
+    SetEntityInvincible(made, true)
+    FreezeEntityPosition(made, true)
+
+    Wait(PedPreview.GIVE_DELAY)
+
+    if not active or clone ~= made then return true end
+
+    GivePedToPauseMenu(made, 1)
     SetPauseMenuPedLighting(true)
     SetPauseMenuPedSleepState(true)
 
@@ -79,6 +83,9 @@ function PedPreview.open()
             HrpLog.warn('ped preview unavailable', { reason = IsFrontendReadyForControl() and 'clone' or 'frontend' })
             return PedPreview.close()
         end
+
+        -- the inventory closed while the clone waited for its give
+        if not active then return end
 
         -- the page has the cursor: the frontend keeps neither its own nor its keys (Escape closes the inventory)
         TakeControlOfFrontend()
