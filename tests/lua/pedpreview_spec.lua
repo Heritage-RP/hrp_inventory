@@ -28,6 +28,13 @@ check('not when off', not PedPreview.canOpen(false, false, false))
 check('not twice', not PedPreview.canOpen(true, true, false))
 check('not over the pause menu', not PedPreview.canOpen(true, false, true))
 
+-- PRODUCTION-SERVER#954: the pause menu's light made the ped stand out over the inventory
+check('the light convar is inventory:pedlight', PedPreview.CONVAR_LIGHT == 'inventory:pedlight')
+check('no pause-menu light by default', not PedPreview.lighting(nil) and not PedPreview.lighting('0')
+    and not PedPreview.lighting('') and not PedPreview.lighting('yes please'))
+check('the light with 1, true or on', PedPreview.lighting('1') and PedPreview.lighting(' TRUE ')
+    and PedPreview.lighting('on') and PedPreview.lighting(1) and PedPreview.lighting(true))
+
 -- client.lua opens it with the inventory, closes it with it, and lets the frontend menu through canOpenInventory
 do
     local file = assert(io.open('client.lua', 'r'))
@@ -69,12 +76,12 @@ do
         SetEntityVisible = function() end, SetEntityCollision = function() end,
         SetEntityInvincible = function() end, FreezeEntityPosition = function() end,
         GivePedToPauseMenu = function(ped) log('give', ped) end,
-        SetPauseMenuPedLighting = function() end, SetPauseMenuPedSleepState = function() end,
+        SetPauseMenuPedLighting = function(on) log('light', on) end, SetPauseMenuPedSleepState = function() end,
         GetHudColour = function() return 1, 2, 3, 4 end, ReplaceHudColourWithRgba = function() end,
         ActivateFrontendMenu = function() log('activate') end,
         IsFrontendReadyForControl = function() return now >= readyAt end,
         GetGameTimer = function() return now end,
-        TakeControlOfFrontend = function() end, SetMouseCursorVisible = function() end,
+        TakeControlOfFrontend = function() end, SetMouseCursorVisible = function(on) log('cursor', on) end,
         ReleaseControlOfFrontend = function() end, SetFrontendActive = function() end,
         IsPauseMenuActive = function() return false end,
         GetCurrentFrontendMenuVersion = function() return 0 end,
@@ -114,8 +121,15 @@ do
     check('opening gives the ped to the frontend menu', clone ~= nil and give ~= nil and give.args[1] == clone.args[1])
     check('not in the frame it is cloned: GIVE_DELAY later',
         clone ~= nil and give ~= nil and give.at - clone.at >= (PedPreview.GIVE_DELAY or math.huge))
+    check('the given ped gets no pause-menu light by default (#954)', last('light') and last('light').args[1] == false)
     check('the page shows the see-through middle once the ped is given', last('nui') and last('nui').args[1] == true
         and last('nui').at >= (give and give.at or math.huge))
+
+    -- PRODUCTION-SERVER#953: the frontend's cursor showed again behind the page's; it is hidden at every frame
+    local cursorsBefore = count('cursor')
+    run(320)
+    check('the game cursor is hidden at every frame while the preview is open (#953)', count('cursor') - cursorsBefore >= 15)
+    check('the game cursor is only ever hidden', last('cursor') and last('cursor').args[1] == false)
 
     -- a clothing change: a new clone, given GIVE_DELAY later too
     PedPreview.refresh()
@@ -123,6 +137,21 @@ do
     local reclone, regive = last('clone'), last('give')
     check('a refresh gives a new clone', reclone ~= clone and regive ~= give and regive.args[1] == reclone.args[1])
     check('a refresh waits GIVE_DELAY before the give too', regive.at - reclone.at >= (PedPreview.GIVE_DELAY or math.huge))
+    PedPreview.close()
+    run(100)
+    local cursorsClosed = count('cursor')
+    run(320)
+    check('closed: the cursor is left alone', count('cursor') == cursorsClosed)
+
+    -- open, close and open again: one loop hides the cursor, not two
+    PedPreview.open()
+    run(16)
+    PedPreview.close()
+    PedPreview.open()
+    run(1000)
+    local reopened = count('cursor')
+    run(320)
+    check('reopened at once: one hide per frame, not two', count('cursor') - reopened <= 21)
     PedPreview.close()
     run(100)
 
