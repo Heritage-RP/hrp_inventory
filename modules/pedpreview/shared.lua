@@ -20,6 +20,9 @@ PedPreview.X = 0.5
 PedPreview.REFRESH_DELAY = 150
 -- how long the frontend may take to be ready before the preview gives up (the page keeps the silhouette)
 PedPreview.READY_TIMEOUT = 1500
+-- between the clone and GivePedToPauseMenu: a ped given in the frame it is cloned, as the menu turns ready, is never
+-- drawn, and that early give leaves the menu's slot empty until it closes (seen in game; 50 ms is enough)
+PedPreview.GIVE_DELAY = 100
 
 ---Whether the preview is on for a convar value: anything but `0`, `false` or `off` (case-insensitive) is on.
 ---@param value any
