@@ -584,13 +584,13 @@ local function useSlot(slot, noAnim)
 			if data.ammo then
 				if EnableWeaponWheel or currentWeapon.metadata.durability <= 0 then return end
 
-				local clipSize = GetMaxAmmoInClip(playerPed, currentWeapon.hash, true)
+				local clipSize = Weapon.ClipSize(playerPed, currentWeapon)
 				local currentAmmo = GetAmmoInPedWeapon(playerPed, currentWeapon.hash)
 				local _, maxAmmo = GetMaxAmmo(playerPed, currentWeapon.hash)
 
 				if maxAmmo < clipSize then clipSize = maxAmmo end
 
-				if currentAmmo == clipSize then return end
+				if currentAmmo >= clipSize then return end
 
 				useItem(data, function(resp)
 					if not resp or resp.name ~= currentWeapon?.ammo then return end
@@ -635,7 +635,7 @@ local function useSlot(slot, noAnim)
 					end
 
 					if maxAmmo > clipSize then
-						clipSize = GetMaxAmmoInClip(playerPed, currentWeapon.hash, true)
+						clipSize = Weapon.ClipSize(playerPed, currentWeapon)
 					end
 
 					currentAmmo = GetAmmoInPedWeapon(playerPed, currentWeapon.hash)
