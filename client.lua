@@ -852,7 +852,7 @@ local function registerCommands()
 
 			if not entity then return end
 
-			if not shared.target and entityType == 3 then
+			if shared.dumpsters and not shared.target and entityType == 3 then
 				local model = GetEntityModel(entity)
 
 				if Dumpsters.isDumpster(model) then

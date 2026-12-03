@@ -19,7 +19,9 @@ shared = {
     playerweight = GetConvarInt('inventory:weight', 30000),
     target = GetConvarInt('inventory:target', 0) == 1,
     police = json.decode(GetConvar('inventory:police', '["police", "sheriff"]')),
-    networkdumpsters = GetConvarInt('inventory:networkdumpsters', 0) == 1
+    networkdumpsters = GetConvarInt('inventory:networkdumpsters', 0) == 1,
+    -- 0: no bin can be searched (a server whose searches are another resource's, PRODUCTION-SERVER#966)
+    dumpsters = GetConvarInt('inventory:dumpsters', 1) == 1
 }
 
 shared.dropslots = GetConvarInt('inventory:dropslots', shared.playerslots)

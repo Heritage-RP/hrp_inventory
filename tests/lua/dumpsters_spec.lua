@@ -85,6 +85,24 @@ check('server logs searches and failures', server:find("HrpLog.business.info('du
     and server:find("'dumpster search failed'", 1, true) ~= nil)
 check('fxmanifest loads HrpLog on the server', read('fxmanifest.lua'):find("'@hrp-metrics/lib/log.lua'", 1, true) ~= nil)
 check('fxmanifest ships modules/**/shared.lua to clients', read('fxmanifest.lua'):find("'modules/**/shared.lua'", 1, true) ~= nil)
+
+-- `setr inventory:dumpsters 0` (PRODUCTION-SERVER#966): the real init.lua line, then the three ways to a bin
+local init = read('init.lua')
+local expression = init:match("dumpsters = (GetConvarInt%('inventory:dumpsters'[^\n]+)")
+check('init.lua reads inventory:dumpsters', expression ~= nil)
+local function enabled(value)
+    return load('return ' .. (expression or 'nil'), 'init', 't', {
+        GetConvarInt = function(name, default) return name == 'inventory:dumpsters' and value or default end
+    })()
+end
+check('bins are searchable by default', enabled(nil) == true)
+check('inventory:dumpsters 0 turns them off', enabled(0) == false)
+check('no ox_target option when off', client:find('if shared%.dumpsters then%s+exports%.ox_target:addModel%(Inventory%.Dumpsters') ~= nil)
+check('no keybind when off', read('client.lua'):find('if shared.dumpsters and not shared.target and entityType == 3 then', 1, true) ~= nil)
+local serverOpen = server:match('local function openDumpster%b()(.-)\nend\n') or ''
+local refused = serverOpen:find('if not shared.dumpsters and not ignoreSecurityChecks then', 1, true)
+check('the server refuses a player before anything else', refused ~= nil and refused < (serverOpen:find('Inventory', 1, true) or 0))
+
 for _, lang in ipairs({ 'en', 'fr' }) do
     check(lang .. ' locale has dumpster_cooldown', read('locales/' .. lang .. '.json'):find('"dumpster_cooldown"', 1, true) ~= nil)
 end

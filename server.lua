@@ -83,6 +83,11 @@ end)
 ---@param ignoreSecurityChecks boolean?
 ---@return OxInventory?, string? accessError
 local function openDumpster(source, playerPed, data, ignoreSecurityChecks)
+	if not shared.dumpsters and not ignoreSecurityChecks then
+		HrpLog.business.warn('dumpster search failed', { source = source, reason = 'turned off' })
+		return
+	end
+
 	if type(data) == 'string' then
 		-- upstream key of a networked dumpster, still accepted from other resources
 		local right = Inventory(data)
