@@ -3,6 +3,10 @@ if not lib then return end
 local Weapon = {}
 local Items = require 'modules.items.client'
 local Utils = require 'modules.utils.client'
+local Clip = require 'modules.weapon.clip'
+
+-- Magazine sizes of the server, by weapon name (replicated convar)
+local clipSizes = Clip.sizes(json.decode(GetConvar('inventory:clipsizes', '{}')))
 
 -- generic group animation data
 local anims = {}
@@ -13,6 +17,11 @@ anims[`GROUP_STUNGUN`] = anims[`GROUP_PISTOL`]
 local function vehicleIsCycle(vehicle)
 	local class = GetVehicleClass(vehicle)
 	return class == 8 or class == 13
+end
+
+--- Rounds the magazine of the equipped weapon takes.
+function Weapon.ClipSize(playerPed, weapon)
+	return Clip.limit(GetMaxAmmoInClip(playerPed, weapon.hash, true), clipSizes[weapon.name])
 end
 
 function Weapon.Equip(item, data, noWeaponAnim)
@@ -61,6 +70,12 @@ function Weapon.Equip(item, data, noWeaponAnim)
 				end
 			end
 		end
+	end
+
+	local extendedClip = Clip.extended(data.model, GetMaxAmmoInClip(playerPed, data.hash, true), clipSizes[data.name])
+
+	if extendedClip and DoesWeaponTakeWeaponComponent(data.hash, extendedClip) then
+		GiveWeaponComponentToPed(playerPed, data.hash, extendedClip)
 	end
 
 	if item.metadata.specialAmmo then

@@ -48,6 +48,7 @@ files {
     'modules/**/shared.lua',
     'modules/items/declared.lua', -- items declared by other resources (PRODUCTION-SERVER#464)
     'modules/items/labels.lua', -- item labels in the server's language (locales `items.<name>`)
+    'modules/weapon/clip.lua', -- magazine sizes of the server (PRODUCTION-SERVER#903)
     'modules/**/client.lua',
     'modules/bridge/**/client.lua',
     'data/*.lua',
