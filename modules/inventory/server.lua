@@ -76,6 +76,7 @@ function OxInventory:syncSlotsWithClients(slots, syncOwner)
 end
 
 local Vehicles = lib.load('data.vehicles')
+local VehicleStorage = require 'modules.vehicles.storage'
 local RegisteredStashes = {}
 
 for _, stash in pairs(lib.load('data.stashes') or {}) do
@@ -162,7 +163,11 @@ local function loadInventoryData(data, player, ignoreSecurityChecks)
 			end
 
 			local model, class = lib.callback.await('ox_inventory:getVehicleData', source, data.netid)
-			local storage = Vehicles[data.type].models[model] or Vehicles[data.type][class]
+			local storage = VehicleStorage.size(Vehicles[data.type], model, class)
+
+			-- fork patch (PRODUCTION-SERVER#894): a bicycle has no storage
+			if not storage then return false end
+
             local dbId
 
             if server.getOwnedVehicleId then
@@ -2497,6 +2502,50 @@ end
 
 lib.callback.register('ox_inventory:giveItem', giveItem)
 RegisterServerEvent('ox_inventory:giveItem', function(...) giveItem(source, ...) end)
+
+-- fork patch (PRODUCTION-SERVER#708): a player destroys an item of their own inventory. The hooks see an item dropped on
+-- the ground, so a resource that refuses the drop refuses this too, and clothing worn comes off
+local Destroy = require 'modules.inventory.destroy'
+
+---@param source number
+---@param slot number
+---@param name string
+---@param count number
+lib.callback.register('ox_inventory:destroyItem', function(source, slot, name, count)
+	local inventory = Inventory(source)
+
+	if not inventory?.player or Player(source).state.invBusy then return end
+
+	local slotData = inventory.items[slot]
+	local ref = ('%s:%s'):format(inventory.id, slot)
+	count = Destroy.count(slotData, name, count, inventory.open)
+
+	if not count or activeSlots[ref] then return end
+
+	activeSlots[ref] = true
+
+	local _ <close> = defer(function()
+		activeSlots[ref] = nil
+	end)
+
+	if not TriggerEventHooks('swapItems', {
+		source = source,
+		fromInventory = inventory.id,
+		fromSlot = slotData,
+		fromType = inventory.type,
+		toInventory = 'newdrop',
+		toSlot = 1,
+		toType = 'drop',
+		count = count,
+		action = 'move',
+	}) then return end
+
+	if not Inventory.RemoveItem(inventory, name, count, slotData.metadata, slot) then return end
+
+	HrpLog.business.info('item destroyed', { source = source, item = name, count = count })
+
+	return true
+end)
 
 local function updateWeapon(source, action, value, slot, specialAmmo)
 	local inventory = Inventory(source)

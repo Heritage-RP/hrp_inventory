@@ -3,6 +3,8 @@
   "ui_give": "Donner",
   "ui_close": "Fermer",
   "ui_drop": "Jeter",
+  "ui_destroy": "Détruire",
+  "ui_destroy_confirm": "Oui, détruire pour toujours :",
   "ui_removeattachments": "Retirer des accessoires",
   "ui_copy": "Copier le numéro de série",
   "ui_durability": "Durabilité",
