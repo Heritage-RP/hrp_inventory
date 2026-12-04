@@ -2498,6 +2498,52 @@ end
 lib.callback.register('ox_inventory:giveItem', giveItem)
 RegisterServerEvent('ox_inventory:giveItem', function(...) giveItem(source, ...) end)
 
+-- fork patch (PRODUCTION-SERVER#708): a player destroys an item of their own inventory. The hooks see an item dropped on
+-- the ground, so a resource that refuses the drop refuses this too, and clothing worn comes off
+local Destroy = require 'modules.inventory.destroy'
+
+---@param source number
+---@param slot number
+---@param name string
+---@param count number
+lib.callback.register('ox_inventory:destroyItem', function(source, slot, name, count)
+	local inventory = Inventory(source)
+
+	if not inventory?.player or Player(source).state.invBusy then return end
+
+	local slotData = inventory.items[slot]
+	local ref = ('%s:%s'):format(inventory.id, slot)
+	count = Destroy.count(slotData, name, count, inventory.open)
+
+	if not count or activeSlots[ref] then return end
+
+	activeSlots[ref] = true
+
+	local _ <close> = defer(function()
+		activeSlots[ref] = nil
+	end)
+
+	if not TriggerEventHooks('swapItems', {
+		source = source,
+		fromInventory = inventory.id,
+		fromSlot = slotData,
+		fromType = inventory.type,
+		toInventory = 'newdrop',
+		toSlot = 1,
+		toType = 'drop',
+		count = count,
+		action = 'move',
+	}) then return end
+
+	if not Inventory.RemoveItem(inventory, name, count, slotData.metadata, slot) then return end
+
+	if server.loglevel > 0 then
+		lib.logger(inventory.owner, 'destroyItem', ('"%s" destroyed %sx %s'):format(inventory.label, count, name))
+	end
+
+	return true
+end)
+
 local function updateWeapon(source, action, value, slot, specialAmmo)
 	local inventory = Inventory(source)
 

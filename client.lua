@@ -1700,6 +1700,15 @@ RegisterNUICallback('removeAmmo', function(slot, cb)
 	end
 end)
 
+-- fork patch (PRODUCTION-SERVER#708)
+RegisterNUICallback('destroyItem', function(data, cb)
+	cb(1)
+
+	if not invOpen or invBusy or usingItem then return end
+
+	lib.callback.await('ox_inventory:destroyItem', false, data.slot, data.name, data.count)
+end)
+
 RegisterNUICallback('useItem', function(slot, cb)
 	useSlot(slot --[[@as number]])
 	cb(1)

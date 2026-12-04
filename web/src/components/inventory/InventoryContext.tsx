@@ -5,8 +5,10 @@ import { Items } from '../../store/items';
 import { fetchNui } from '../../utils/fetchNui';
 import { Locale } from '../../store/locale';
 import { isSlotWithItem } from '../../helpers';
+import { destroyCount } from '../../helpers/destroy';
 import { setClipboard } from '../../utils/setClipboard';
 import { useAppSelector } from '../../store';
+import { selectItemAmount } from '../../store/inventory';
 import React from 'react';
 import { Menu, MenuItem } from '../utils/menu/Menu';
 
@@ -38,6 +40,8 @@ interface GroupedButtons extends Array<Group> {}
 const InventoryContext: React.FC = () => {
   const contextMenu = useAppSelector((state) => state.contextMenu);
   const item = contextMenu.item;
+  const itemAmount = useAppSelector(selectItemAmount);
+  const destroyed = destroyCount(item?.count ?? 1, itemAmount);
 
   const handleClick = (data: DataProps) => {
     if (!item) return;
@@ -51,6 +55,9 @@ const InventoryContext: React.FC = () => {
         break;
       case 'drop':
         isSlotWithItem(item) && onDrop({ item: item, inventory: 'player' });
+        break;
+      case 'destroy':
+        fetchNui('destroyItem', { slot: item.slot, name: item.name, count: destroyed });
         break;
       case 'remove':
         fetchNui('removeComponent', { component: data?.component, slot: data?.slot });
@@ -95,6 +102,16 @@ const InventoryContext: React.FC = () => {
         <MenuItem onClick={() => handleClick({ action: 'use' })} label={Locale.ui_use || 'Use'} />
         <MenuItem onClick={() => handleClick({ action: 'give' })} label={Locale.ui_give || 'Give'} />
         <MenuItem onClick={() => handleClick({ action: 'drop' })} label={Locale.ui_drop || 'Drop'} />
+        {item && item.name && (
+          <Menu label={Locale.ui_destroy || 'Destroy'}>
+            <MenuItem
+              onClick={() => handleClick({ action: 'destroy' })}
+              label={`${Locale.ui_destroy_confirm || 'Confirm: destroy'} ${destroyed} × ${
+                item.metadata?.label || Items[item.name]?.label || item.name
+              }`}
+            />
+          </Menu>
+        )}
         {item && item.metadata?.ammo > 0 && (
           <MenuItem onClick={() => handleClick({ action: 'removeAmmo' })} label={Locale.ui_remove_ammo} />
         )}
