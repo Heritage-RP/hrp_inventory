@@ -76,6 +76,7 @@ function OxInventory:syncSlotsWithClients(slots, syncOwner)
 end
 
 local Vehicles = lib.load('data.vehicles')
+local VehicleStorage = require 'modules.vehicles.storage'
 local RegisteredStashes = {}
 
 for _, stash in pairs(lib.load('data.stashes') or {}) do
@@ -162,7 +163,11 @@ local function loadInventoryData(data, player, ignoreSecurityChecks)
 			end
 
 			local model, class = lib.callback.await('ox_inventory:getVehicleData', source, data.netid)
-			local storage = Vehicles[data.type].models[model] or Vehicles[data.type][class]
+			local storage = VehicleStorage.size(Vehicles[data.type], model, class)
+
+			-- fork patch (PRODUCTION-SERVER#894): a bicycle has no storage
+			if not storage then return false end
+
             local dbId
 
             if server.getOwnedVehicleId then
