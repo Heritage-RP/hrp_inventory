@@ -2537,9 +2537,7 @@ lib.callback.register('ox_inventory:destroyItem', function(source, slot, name, c
 
 	if not Inventory.RemoveItem(inventory, name, count, slotData.metadata, slot) then return end
 
-	if server.loglevel > 0 then
-		lib.logger(inventory.owner, 'destroyItem', ('"%s" destroyed %sx %s'):format(inventory.label, count, name))
-	end
+	HrpLog.business.info('item destroyed', { source = source, item = name, count = count })
 
 	return true
 end)
