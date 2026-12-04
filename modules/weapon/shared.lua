@@ -19,4 +19,15 @@ function WeaponState.isPhantom(weapon, selectedHash, count)
     return selectedHash ~= nil and selectedHash ~= weapon.hash and weapon.timer == 0
 end
 
+--- What is left in a can (petrol, fire extinguisher…) once its client said `value`: using it only empties it, filling it
+--- is the server's (PRODUCTION-SERVER#1008).
+--- @param current number|nil the content the server knows
+--- @param value any what the client sent
+--- @return number
+function WeaponState.canContent(current, value)
+    current = current or 0
+    if type(value) ~= 'number' or value ~= value then return current end
+    return math.max(0, math.min(current, math.floor(value)))
+end
+
 return WeaponState
