@@ -1551,6 +1551,7 @@ exports('CreateDropFromPlayer', function(playerId)
 end)
 
 local TriggerEventHooks = require 'modules.hooks.server'
+local WeaponState = require 'modules.weapon.shared'
 
 ---@class SwapSlotData
 ---@field count number
@@ -2569,7 +2570,7 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
 				end
 			elseif action == 'ammo' then
 				if item.hash == `WEAPON_FIREEXTINGUISHER` or item.hash == `WEAPON_PETROLCAN` or item.hash == `WEAPON_HAZARDCAN` or item.hash == `WEAPON_FERTILIZERCAN` then
-					weapon.metadata.durability = math.floor(value)
+					weapon.metadata.durability = WeaponState.canContent(weapon.metadata.durability, value)
 					weapon.metadata.ammo = weapon.metadata.durability
 				elseif value < weapon.metadata.ammo then
 					local durability = Items(weapon.name).durability * math.abs((weapon.metadata.ammo or 0.1) - value)

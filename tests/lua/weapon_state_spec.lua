@@ -52,6 +52,18 @@ do
     end
 end
 
+-- 5. A modified client cannot fill its own can (PRODUCTION-SERVER#1008)
+do
+    check('pouring empties the can', WeaponState.canContent(80, 42.6) == 42)
+    check('a can never fills itself', WeaponState.canContent(20, 100) == 20)
+    check('never below empty', WeaponState.canContent(20, -5) == 0)
+    check('anything else is ignored', WeaponState.canContent(20, 0 / 0) == 20 and WeaponState.canContent(20, 'x') == 20)
+    local f = assert(io.open('modules/inventory/server.lua', 'r'))
+    local server = f:read('a')
+    f:close()
+    check('the server applies it', server:find('durability = WeaponState.canContent', 1, true) ~= nil)
+end
+
 if failures > 0 then
     io.write(failures, ' failure(s)\n')
     os.exit(1)
