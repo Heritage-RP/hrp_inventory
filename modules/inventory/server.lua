@@ -77,6 +77,7 @@ end
 
 local Vehicles = lib.load('data.vehicles')
 local VehicleStorage = require 'modules.vehicles.storage'
+local Loaded = require 'modules.inventory.loaded'
 local RegisteredStashes = {}
 
 for _, stash in pairs(lib.load('data.stashes') or {}) do
@@ -129,7 +130,8 @@ local function loadInventoryData(data, player, ignoreSecurityChecks)
 			if data.netid then
 				entity = NetworkGetEntityFromNetworkId(data.netid)
 
-				if not entity then
+				-- fork patch: 0, not nil, when the vehicle is gone
+				if not entity or entity == 0 then
 					return shared.info('Failed to load vehicle inventory data (no entity exists with given netid).')
 				end
 
@@ -163,6 +165,10 @@ local function loadInventoryData(data, player, ignoreSecurityChecks)
 			end
 
 			local model, class = lib.callback.await('ox_inventory:getVehicleData', source, data.netid)
+
+			-- fork patch: the vehicle may be deleted while its client answers
+			if not DoesEntityExist(entity) then return false end
+
 			local storage = VehicleStorage.size(Vehicles[data.type], model, class)
 
 			-- fork patch (PRODUCTION-SERVER#894): a bicycle has no storage
@@ -617,7 +623,10 @@ end
 
 ---@param inv inventory
 function Inventory.Remove(inv)
-	inv = Inventory(inv) --[[@as OxInventory]]
+	if Inventory.Lock then return end
+
+	-- fork patch: an inventory that is not in memory is not loaded just to be forgotten
+	inv = Loaded.find(Inventories, inv, server.trimplate) --[[@as OxInventory]]
 
 	if not inv then return end
 
