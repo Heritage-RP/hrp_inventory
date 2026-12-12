@@ -78,37 +78,45 @@ end
 local Labels = require 'modules.items.labels'
 local ownLabels = lib.getLocales()
 
+---A weapon, an ammunition, a component or a tint: a list of data/weapons.lua, or the one another resource declares.
+---@param type 'Weapons' | 'Ammo' | 'Components' | 'Tints'
+---@param k string
+---@param v table
+local function newWeapon(type, k, v)
+	v.name = k
+	v.close = type == 'Ammo' and true or false
+	v.weight = v.weight or 0
+
+	if type == 'Weapons' then
+		---@cast v OxWeapon
+		v.model = v.model or k -- actually weapon type or such? model for compatibility
+		v.hash = joaat(v.model)
+		v.stack = v.throwable and true or false
+		v.durability = v.durability or 0.05
+		v.weapon = true
+	else
+		v.stack = true
+	end
+
+	v[type == 'Ammo' and 'ammo' or type == 'Components' and 'component' or type == 'Tints' and 'tint' or 'weapon'] = true
+
+	if isServer then v.client = nil else
+		v.count = 0
+		v.server = nil
+		local clientData = v.client
+
+		if clientData?.image then
+			clientData.image = setImagePath(clientData.image)
+		end
+	end
+
+	ItemList[k] = v
+end
+
 for type, data in pairs(lib.load('data.weapons') or {}) do
 	for k, v in pairs(data) do
-		v.name = k
 		Labels.apply(ownLabels, k, v)
-		v.close = type == 'Ammo' and true or false
-        v.weight = v.weight or 0
-
-		if type == 'Weapons' then
-			---@cast v OxWeapon
-			v.model = v.model or k -- actually weapon type or such? model for compatibility
-			v.hash = joaat(v.model)
-			v.stack = v.throwable and true or false
-			v.durability = v.durability or 0.05
-			v.weapon = true
-		else
-			v.stack = true
-		end
-
-		v[type == 'Ammo' and 'ammo' or type == 'Components' and 'component' or type == 'Tints' and 'tint' or 'weapon'] = true
-
-		if isServer then v.client = nil else
-			v.count = 0
-			v.server = nil
-			local clientData = v.client
-
-			if clientData?.image then
-                clientData.image = setImagePath(clientData.image)
-			end
-		end
-
-		ItemList[k] = v
+		newWeapon(type, k, v)
 	end
 end
 
@@ -168,30 +176,41 @@ local function loadDeclared(resource)
             })
         else
             local items, problems = Declared.convert(resource, decoded, declaredEnv)
+            local weapons, ammo, armProblems = Declared.arms(resource, decoded, function(name)
+                return ItemList[name] ~= nil and ItemList[name].ammo == true
+            end)
             local count = 0
 
-            for name, data in pairs(items) do
-                local allowed, reason = Declared.claim(declaredBy, ItemList[name] ~= nil, resource, name)
+            table.move(armProblems, 1, #armProblems, #problems + 1, problems)
 
-                if not allowed then
-                    problems[#problems + 1] = reason
-                else
-                    local previous = ItemList[name]
-                    data.name = name
-                    labels = labels or declaredLabels(resource)
-                    Labels.apply(labels, name, data)
-                    local success, response = pcall(newItem, data)
+            local function add(list, create)
+                for name, data in pairs(list) do
+                    local allowed, reason = Declared.claim(declaredBy, ItemList[name] ~= nil, resource, name)
 
-                    if not success then
-                        problems[#problems + 1] = ('%s: item "%s": %s'):format(resource, name, response)
+                    if not allowed then
+                        problems[#problems + 1] = reason
                     else
-                        declaredBy[name] = resource
-                        count += 1
-                        -- the client counts what the player carries: a restarted resource must not reset it
-                        if previous and not isServer then ItemList[name].count = previous.count end
+                        local previous = ItemList[name]
+                        data.name = name
+                        labels = labels or declaredLabels(resource)
+                        Labels.apply(labels, name, data)
+                        local success, response = pcall(create, name, data)
+
+                        if not success then
+                            problems[#problems + 1] = ('%s: item "%s": %s'):format(resource, name, response)
+                        else
+                            declaredBy[name] = resource
+                            count += 1
+                            -- the client counts what the player carries: a restarted resource must not reset it
+                            if previous and not isServer then ItemList[name].count = previous.count end
+                        end
                     end
                 end
             end
+
+            add(items, function(_, data) newItem(data) end)
+            add(ammo, function(name, data) newWeapon('Ammo', name, data) end)
+            add(weapons, function(name, data) newWeapon('Weapons', name, data) end)
 
             for _, problem in ipairs(problems) do
                 reportDeclared('error', 'declared item refused', { resource = resource, file = file, problem = problem })

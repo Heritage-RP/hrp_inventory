@@ -98,6 +98,53 @@ check('each problem names the resource and the item', has(problems, 'hrp-demo: i
     and has(problems, '"badprop": `client.prop`: `pos`') and has(problems, '"badbutton": `buttons`[1]: `export`')
     and has(problems, '"badbool": `stack`') and has(problems, '"badside": `server`'))
 
+-- weapons and ammunition of a resource
+local known = function(name) return name == 'ammo-9' end
+local weapons, ammo
+local arms = {
+    images = 'static/items',
+    weapons = {
+        WEAPON_DEMO = { label = 'Demo Gun', weight = 3000, durability = 0.1, ammoname = 'ammo-demo' },
+        WEAPON_DEMO_MK2 = { label = 'Demo Gun 2', ammoname = 'ammo-9', client = { image = 'mk2.png' } },
+    },
+    ammo = { ['ammo-demo'] = { label = 'Demo rounds', weight = 10 } },
+}
+weapons, ammo, problems = Declared.arms('hrp-demo', arms, known)
+check('a file gives its weapons and its ammunition', weapons.WEAPON_DEMO and weapons.WEAPON_DEMO_MK2 and ammo['ammo-demo'] and #problems == 0)
+check('their fields are kept', weapons.WEAPON_DEMO.durability == 0.1 and weapons.WEAPON_DEMO.ammoname == 'ammo-demo' and ammo['ammo-demo'].weight == 10)
+check('their images are in the folder of the resource',
+    weapons.WEAPON_DEMO.client.image == 'nui://hrp-demo/static/items/WEAPON_DEMO.png'
+    and weapons.WEAPON_DEMO_MK2.client.image == 'nui://hrp-demo/static/items/mk2.png'
+    and ammo['ammo-demo'].client.image == 'nui://hrp-demo/static/items/ammo-demo.png')
+check('the declaration itself is not changed', arms.weapons.WEAPON_DEMO.client == nil)
+items, problems = Declared.convert('hrp-demo', arms, env)
+check('a file with weapons only needs no "items"', next(items) == nil and #problems == 0)
+items, problems = Declared.convert('hrp-demo', { weapons = {}, items = 'oops' }, env)
+check('its "items", when there, must be a list', has(problems, 'the file must be'))
+weapons, ammo, problems = Declared.arms('hrp-demo', { items = {} }, known)
+check('a file without weapons gives none', next(weapons) == nil and next(ammo) == nil and #problems == 0)
+weapons, ammo, problems = Declared.arms('hrp-demo', { weapons = 'oops' }, known)
+check('a list of weapons that is not an object is refused', next(weapons) == nil and has(problems, '`weapons` must be'))
+weapons, ammo, problems = Declared.arms('hrp-demo', {
+    weapons = {
+        WEAPON_OK = { label = 'Ok' },
+        weapon_low = { label = 'X' },
+        WEAPON_NOLABEL = {},
+        WEAPON_HEAVY = { label = 'X', weight = -1 },
+        WEAPON_WEAR = { label = 'X', durability = 'a lot' },
+        WEAPON_EMPTY = { label = 'X', ammoname = 'ammo-none' },
+        WEAPON_ROUND = { label = 'X', ammoname = 'bullets' },
+    },
+    ammo = { Rounds = { label = 'X' }, ['ammo-ok'] = { label = 'Ok' } },
+}, known)
+check('valid weapons of a file with bad ones still load', weapons.WEAPON_OK and ammo['ammo-ok'])
+check('every bad weapon or ammunition is left out', not (weapons.weapon_low or weapons.WEAPON_NOLABEL or weapons.WEAPON_HEAVY
+    or weapons.WEAPON_WEAR or weapons.WEAPON_EMPTY or weapons.WEAPON_ROUND or ammo.Rounds))
+check('each problem says what is wrong', has(problems, '"weapon_low" is not a weapon') and has(problems, '"WEAPON_NOLABEL": `label` is required')
+    and has(problems, '"WEAPON_HEAVY": `weight`') and has(problems, '"WEAPON_WEAR": `durability`')
+    and has(problems, '"WEAPON_EMPTY": no ammunition "ammo-none"') and has(problems, '"WEAPON_ROUND": `ammoname`')
+    and has(problems, '"Rounds" is not an ammunition'))
+
 -- claims: base items and other resources' items are never replaced, a restart replaces its own
 local owners = { wood = 'hrp-demo' }
 check('a new item can be claimed', Declared.claim(owners, false, 'hrp-demo', 'mug'))
