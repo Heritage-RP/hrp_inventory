@@ -22,6 +22,17 @@ allowArmed, client, server, any extra field such as `satiety`), with three JSON 
 - `client.image`: with `images`, a file name is read from that folder of the resource and an item without an image
   shows `<images>/<name>.png`; without `images`, a file name is one of the inventory's own images (`web/images`).
 
+A weapon of a resource (an add-on weapon it streams) and its ammunition go in two more lists of the same file, with the
+fields of `data/weapons.lua`:
+
+    {
+      "images": "static/items",
+      "weapons": { "WEAPON_DEMO": { "label": "Demo Gun", "weight": 3000, "durability": 0.1, "ammoname": "ammo-demo" } },
+      "ammo": { "ammo-demo": { "label": "Demo rounds", "weight": 10 } }
+    }
+
+A weapon is named as in its weapons.meta, in capitals; its `ammoname` is an ammunition of the same file or a base one.
+
 `label` is the text shown when the server's language has none: the resource's own `locales/en.json` and
 `locales/<ox:locale>.json` (in its `files` for the client) may name the item `{ "items": { "wood": "Bois" } }`, and
 that text wins (modules/items/labels.lua).
@@ -35,6 +46,8 @@ local Declared = {}
 Declared.METADATA = 'hrp_inventory_items'
 
 local ITEM_NAME = '^[%w_]+$'
+local WEAPON_NAME = '^WEAPON_[%u%d_]+$'
+local AMMO_NAME = '^ammo%-[%l%d_%-]+$'
 local EXPORT = '^([^%.]+)%.([^%.]+)$'
 local BOOLEAN_FIELDS = { 'stack', 'close', 'allowArmed' }
 
@@ -169,15 +182,89 @@ local function convertItem(resource, folder, name, item, env, problems)
     return converted
 end
 
+--- Fields and checks common to a weapon and an ammunition; nil when the entry is left out.
+local function convertArm(resource, folder, name, item, kind, pattern, problems)
+    local where = ('%s: %s "%s"'):format(resource, kind, tostring(name))
+    local before = #problems
+    if type(name) ~= 'string' or not name:match(pattern) then
+        problems[#problems + 1] = ('%s: "%s" is not %s name'):format(resource, tostring(name),
+            kind == 'weapon' and 'a weapon (WEAPON_…, in capitals)' or 'an ammunition (ammo-…, in lower case)')
+        return nil
+    end
+    if type(item) ~= 'table' then
+        problems[#problems + 1] = where .. ' must be an object'
+        return nil
+    end
+    if type(item.label) ~= 'string' or item.label == '' then problems[#problems + 1] = where .. ': `label` is required' end
+    for _, key in ipairs({ 'weight', 'durability' }) do
+        if item[key] ~= nil and (type(item[key]) ~= 'number' or item[key] < 0) then
+            problems[#problems + 1] = ('%s: `%s` must be a number >= 0'):format(where, key)
+        end
+    end
+    if item.throwable ~= nil and type(item.throwable) ~= 'boolean' then
+        problems[#problems + 1] = where .. ': `throwable` must be true or false'
+    end
+    if item.ammoname ~= nil and (type(item.ammoname) ~= 'string' or not item.ammoname:match(AMMO_NAME)) then
+        problems[#problems + 1] = where .. ': `ammoname` must be the name of an ammunition (ammo-…)'
+    end
+    if item.client ~= nil and type(item.client) ~= 'table' then
+        problems[#problems + 1] = where .. ': `client` must be an object'
+    end
+    if #problems > before then return nil end
+
+    local converted = {}
+    for key, value in pairs(item) do converted[key] = value end
+    if item.client or folder then
+        local side = {}
+        for key, value in pairs(item.client or {}) do side[key] = value end
+        side.image = imageOf(resource, folder, name, side.image)
+        converted.client = side
+    end
+    return converted
+end
+
+--- Weapons and ammunition of one decoded declaration file, ready for shared.lua's newWeapon, and the problems of the
+--- entries left out. A file without them gives two empty lists.
+---@param resource string
+---@param decoded any
+---@param known fun(name: string): boolean whether an ammunition of that name is already an item
+---@return table<string, table> weapons, table<string, table> ammo, string[] problems
+function Declared.arms(resource, decoded, known)
+    local weapons, ammo, problems = {}, {}, {}
+    if type(decoded) ~= 'table' then return weapons, ammo, problems end
+    for _, key in ipairs({ 'weapons', 'ammo' }) do
+        if decoded[key] ~= nil and type(decoded[key]) ~= 'table' then
+            problems[#problems + 1] = ('%s: `%s` must be { "<name>": { … } }'):format(resource, key)
+            return weapons, ammo, problems
+        end
+    end
+    -- the folder is refused with its problem by `convert`
+    local folder = validFolder(decoded.images) and decoded.images:gsub('/+$', '') or nil
+    for name, item in pairs(decoded.ammo or {}) do
+        ammo[name] = convertArm(resource, folder, name, item, 'ammunition', AMMO_NAME, problems)
+    end
+    for name, item in pairs(decoded.weapons or {}) do
+        local weapon = convertArm(resource, folder, name, item, 'weapon', WEAPON_NAME, problems)
+        if weapon and weapon.ammoname and not ammo[weapon.ammoname] and not known(weapon.ammoname) then
+            problems[#problems + 1] = ('%s: weapon "%s": no ammunition "%s"'):format(resource, name, weapon.ammoname)
+            weapon = nil
+        end
+        weapons[name] = weapon
+    end
+    return weapons, ammo, problems
+end
+
 --- Items of one decoded declaration file: `items` (name → item, ready for shared.lua's newItem) and the problems of
---- the entries left out. An invalid file gives no item at all.
+--- the entries left out. An invalid file gives no item at all; one that only declares weapons or ammunition has no
+--- `items`.
 ---@param resource string
 ---@param decoded any
 ---@param env { vec3: fun(x: number, y: number, z: number): any, joaat: fun(name: string): number, exports: table }
 ---@return table<string, table> items, string[] problems
 function Declared.convert(resource, decoded, env)
     local items, problems = {}, {}
-    if type(decoded) ~= 'table' or type(decoded.items) ~= 'table' then
+    local armed = type(decoded) == 'table' and (decoded.weapons ~= nil or decoded.ammo ~= nil)
+    if type(decoded) ~= 'table' or (type(decoded.items) ~= 'table' and not (armed and decoded.items == nil)) then
         return items, { resource .. ': the file must be { "items": { "<name>": { … } } }' }
     end
     local folder = decoded.images
@@ -185,7 +272,7 @@ function Declared.convert(resource, decoded, env)
         return items, { resource .. ': `images` must be a folder of the resource (e.g. "static/items")' }
     end
     if folder then folder = folder:gsub('/+$', '') end
-    for name, item in pairs(decoded.items) do
+    for name, item in pairs(decoded.items or {}) do
         local converted = convertItem(resource, folder, name, item, env, problems)
         if converted then items[name] = converted end
     end
