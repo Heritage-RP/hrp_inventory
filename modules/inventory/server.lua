@@ -1520,6 +1520,12 @@ local function generateInvId(prefix)
 end
 
 local function CustomDrop(prefix, items, coords, slots, maxWeight, instance, model)
+	-- From a JavaScript resource a vector arrives as a table: kept as is, it reads as a list of places and the drop
+	-- never opens (getClosestStashCoords, server.lua)
+	if type(coords) == 'table' then
+		coords = vec3(coords.x or coords[1], coords.y or coords[2], coords.z or coords[3])
+	end
+
 	local dropId = generateInvId()
 	local inventory = Inventory.Create(dropId, ('%s %s'):format(prefix, dropId:gsub('%D', '')), 'drop', slots or shared.dropslots, 0, maxWeight or shared.dropweight, false, {})
 
